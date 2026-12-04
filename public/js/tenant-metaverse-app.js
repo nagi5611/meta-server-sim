@@ -9,7 +9,7 @@ import SceneManager from '../../../metaverse-simple/public/js/scene-manager.js';
 import PhysicsManager from '../../../metaverse-simple/public/js/physics-manager.js';
 import CharacterController from '../../../metaverse-simple/public/js/character-controller.js';
 import PlayerManager from './tenant-player-manager.js';
-import NetworkManager from '../../../metaverse-simple/public/js/network-manager.js';
+import TenantNetworkManager from './tenant-network-manager.js';
 import WorldManager from '../../../metaverse-simple/public/js/world-manager.js';
 import UIManager from '../../../metaverse-simple/public/js/ui-manager.js';
 import ChatManager from './tenant-chat-manager.js';
@@ -511,7 +511,7 @@ class TenantMetaverseApp {
             this.fdsSmokeManager,
             this.playerManager,
         );
-        this.networkManager = new NetworkManager(this.playerManager);
+        this.networkManager = new TenantNetworkManager(this.playerManager);
         this.networkManager.setWorldViewDisplayReady(false);
         this.networkManager.currentWorld = defaultWorldId;
         this.networkManager.setPostConnectHandler(async () => {
@@ -751,6 +751,10 @@ class TenantMetaverseApp {
                 getVideoChatManager: () => this.videoChatManager ?? null,
                 getChatManager: () => this.chatManager ?? null,
                 getNetworkManager: () => this.networkManager ?? null,
+                getPositionTransportDiagnostics: () =>
+                    this.networkManager?.getPositionTransportDiagnostics?.() ?? null,
+                setPositionSocketFallback: (forced) =>
+                    this.networkManager?.setPositionSocketFallback?.(forced),
                 getCurrentWorldId: () => this.worldManager?.getCurrentWorldId?.() ?? null,
                 fdsSmokeHasEntries: () => Boolean(this.fdsSmokeManager?.hasEntries()),
                 countMeshesNamed: (name) => {
