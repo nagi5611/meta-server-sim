@@ -788,6 +788,10 @@ class TenantMetaverseApp {
                         .map((m) => m.text),
                 getRoomPresenceOverlaySnapshot: () =>
                     this.roomPresenceOverlay?.getOverlaySnapshot?.() ?? null,
+                getPositionTransportDiagnostics: () =>
+                    this.networkManager?.getPositionTransportDiagnostics?.() ?? null,
+                setPositionSocketFallback: (forced) =>
+                    this.networkManager?.setPositionSocketFallback?.(forced),
                 getCurrentWorldId: () => this.worldManager?.getCurrentWorldId?.() ?? null,
                 fdsSmokeHasEntries: () => Boolean(this.fdsSmokeManager?.hasEntries()),
                 countMeshesNamed: (name) => {

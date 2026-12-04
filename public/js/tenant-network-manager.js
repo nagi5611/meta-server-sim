@@ -1,70 +1,263 @@
-// public/js/tenant-network-manager.js — テナント用 NetworkManager（リモート presence 同期補正）
+// public/js/tenant-network-manager.js — 安定 presenceId・位置 DataChannel・在室スナップショット
+
 import NetworkManager from '../../../metaverse-simple/public/js/network-manager.js';
+import { listPresenceIdsToPrune } from '../../lib/player-presence-id.js';
+import { decodePositionMotion } from '../../lib/tenant-position-motion.js';
+import { TenantPositionDataChannel } from './tenant-position-datachannel.js';
 
 /**
  * metaverse-simple の NetworkManager を拡張する。
  * ワールド読込の onLoadStart で setWorldViewDisplayReady(false) が呼ばれると
- * 親実装が _pendingRemotePlayerCreates を空にしてしまい、接続直後の current-players
- * が失われて既存プレイヤーのアバターが出ない問題を防ぐ。
+ * 親実装が _pendingRemotePlayerCreates を空にしてしまうのを防ぐ setWorldViewDisplayReady を提供。
  */
 export default class TenantNetworkManager extends NetworkManager {
-    /** @type {boolean} */
-    _presencePruneAttached = false;
+    constructor(playerManager) {
+        super(playerManager);
+        /** @type {string | null} */
+        this.myPresenceId = null;
+        /** @type {Map<string, string>} socketId -> presenceId */
+        this.socketIdToPresenceId = new Map();
+        /** @type {Map<string, string>} presenceId -> avatar key in PlayerManager */
+        this.presenceToAvatarKey = new Map();
+        /** @type {Set<string>} */
+        this.knownRemotePresenceIds = new Set();
+        /** @type {TenantPositionDataChannel | null} */
+        this.positionDataChannel = null;
+        /** @type {'socket' | 'datachannel' | null} */
+        this.positionTransportMode = null;
+        this._characterControllerForUpdates = null;
+        this._presenceHandlersBound = false;
+    }
 
     /**
-     * @param {Promise<unknown> | null} [adminEntryPromise]
-     * @returns {Promise<boolean>}
+     * @param {object} player
+     * @returns {string}
      */
-    async connect(adminEntryPromise = null) {
-        const connected = await super.connect(adminEntryPromise);
-        if (connected !== false) {
-            this._attachRemotePresencePruneListeners();
+    _avatarKeyForPlayer(player) {
+        return String(player?.presenceId || player?.id || '');
+    }
+
+    /**
+     * @param {string} socketId
+     * @param {string} presenceId
+     */
+    _mapSocketPresence(socketId, presenceId) {
+        if (!socketId || !presenceId) return;
+        const prevPresence = this.socketIdToPresenceId.get(socketId);
+        if (prevPresence && prevPresence !== presenceId) {
+            this._removeAvatarByPresenceId(prevPresence);
         }
-        return connected;
+        this.socketIdToPresenceId.set(socketId, presenceId);
+        this.presenceToAvatarKey.set(presenceId, presenceId);
+        if (socketId !== this.myPlayerId) {
+            this.knownRemotePresenceIds.add(presenceId);
+        }
     }
 
     /**
-     * players-update の非同期作成と player-left の競合後もゴーストを残さない
+     * @param {string} presenceId
      */
-    _attachRemotePresencePruneListeners() {
-        if (this._presencePruneAttached || !this.socket) return;
-        this._presencePruneAttached = true;
+    _removeAvatarByPresenceId(presenceId) {
+        if (!presenceId) return;
+        const avatarKey = this.presenceToAvatarKey.get(presenceId) || presenceId;
+        this.knownRemotePresenceIds.delete(presenceId);
+        this.presenceToAvatarKey.delete(presenceId);
+        for (const [sid, pid] of this.socketIdToPresenceId) {
+            if (pid === presenceId) {
+                this.socketIdToPresenceId.delete(sid);
+            }
+        }
+        this._remoteAircraftOccupied.delete(avatarKey);
+        this.playerManager.removeRemotePlayer(avatarKey);
+    }
 
-        this.socket.on('player-left', (playerId) => {
-            if (!playerId) return;
-            this._pendingRemotePlayerCreates = this._pendingRemotePlayerCreates.filter(
-                (p) => p.id !== playerId,
+    /**
+     * @param {string} socketId
+     */
+    _removeBySocketId(socketId) {
+        const presenceId = this.socketIdToPresenceId.get(socketId);
+        if (presenceId) {
+            this._removeAvatarByPresenceId(presenceId);
+            return;
+        }
+        this._remoteAircraftOccupied.delete(socketId);
+        this.playerManager.removeRemotePlayer(socketId);
+    }
+
+    _bindTenantPresenceHandlers() {
+        if (!this.socket || this._presenceHandlersBound) return;
+        this._presenceHandlersBound = true;
+
+        this.socket.on('sim:hello', (msg) => {
+            this.myPresenceId = msg?.presenceId || this.myPlayerId;
+            if (this.myPlayerId) {
+                this._mapSocketPresence(this.myPlayerId, this.myPresenceId);
+            }
+        });
+
+        this.socket.on('room-presence-snapshot', (snap) => {
+            const rows = Array.isArray(snap?.players) ? snap.players : [];
+            const ids = new Set(rows.map((r) => r.presenceId).filter(Boolean));
+            if (this.myPresenceId) ids.add(this.myPresenceId);
+            const prune = listPresenceIdsToPrune(this.knownRemotePresenceIds, ids);
+            for (const pid of prune) {
+                this._removeAvatarByPresenceId(pid);
+            }
+            for (const row of rows) {
+                if (row.socketId && row.presenceId) {
+                    this._mapSocketPresence(row.socketId, row.presenceId);
+                }
+            }
+            this.updatePlayerCount();
+        });
+    }
+
+    async _ensurePositionDataChannel() {
+        if (!this.socket?.connected || this.positionDataChannel?.isReady) return;
+        if (!this.positionDataChannel) {
+            this.positionDataChannel = new TenantPositionDataChannel(
+                this.socket,
+                () => this.currentWorld,
+                () => this.myPresenceId,
             );
-        });
-
-        this.socket.on('players-update', (snapshot) => {
-            void Promise.resolve(this._yieldBeforeHeavyRemotePlayerWork()).then(() => {
-                this._pruneRemotePlayersFromSnapshot(snapshot);
-            });
-        });
+            this.positionDataChannel.onRemoteMotion = (motion, meta) => {
+                this._applyRemoteMotion(motion, meta.peerId);
+            };
+        }
+        const ok = await this.positionDataChannel.joinCurrentWorld();
+        this.positionTransportMode = ok ? 'datachannel' : 'socket';
+        if (ok) {
+            console.log('[Net] position transport: datachannel');
+        } else {
+            console.log('[Net] position transport: socket fallback');
+        }
     }
 
     /**
-     * @param {unknown} snapshot
+     * @param {object} motion
+     * @param {string} peerSocketId
      */
-    _pruneRemotePlayersFromSnapshot(snapshot) {
-        const players = snapshot?.players || snapshot;
-        if (!Array.isArray(players)) return;
-
-        const active = new Set(
-            players
-                .filter((p) => p?.id && p.id !== this.myPlayerId && p.world === this.currentWorld)
-                .map((p) => p.id),
+    _applyRemoteMotion(motion, peerSocketId) {
+        const decoded = motion?.presenceId ? motion : decodePositionMotion(
+            new TextEncoder().encode(JSON.stringify(motion)),
         );
+        if (!decoded?.presenceId) return;
+        const avatarKey = decoded.presenceId;
+        if (avatarKey === this.myPresenceId) return;
+        this._mapSocketPresence(peerSocketId, decoded.presenceId);
+        const rotation = decoded.quaternion || decoded.rotation;
+        const name =
+            this.lastPlayersSnapshot?.find((p) => p.presenceId === avatarKey)?.displayName ||
+            this.lastPlayersSnapshot?.find((p) => p.id === peerSocketId)?.displayName ||
+            'Guest';
+        const animState = decoded.animState || 'idle';
+        if (!this.playerManager.hasRemotePlayer(avatarKey)) {
+            void this.playerManager
+                .createRemotePlayer(avatarKey, decoded.position, name, animState, null)
+                .then(() => {
+                    this.playerManager.updateRemotePlayer(
+                        avatarKey,
+                        decoded.position,
+                        rotation,
+                        name,
+                        animState,
+                    );
+                });
+        } else {
+            this.playerManager.updateRemotePlayer(
+                avatarKey,
+                decoded.position,
+                rotation,
+                name,
+                animState,
+            );
+        }
+    }
 
-        this._pendingRemotePlayerCreates = this._pendingRemotePlayerCreates.filter((p) =>
-            active.has(p.id),
-        );
+    async connect(adminEntryPromise = null) {
+        const ok = await super.connect(adminEntryPromise);
+        if (!ok) return false;
+        this._bindTenantPresenceHandlers();
+        this.socket.off('player-left');
+        this.socket.on('player-left', (playerId) => {
+            console.log('Player left:', playerId);
+            if (playerId) {
+                this._pendingRemotePlayerCreates = this._pendingRemotePlayerCreates.filter(
+                    (p) => p.id !== playerId && p.id !== this.socketIdToPresenceId.get(playerId),
+                );
+            }
+            this._removeBySocketId(String(playerId));
+            this.updatePlayerCount();
+        });
+        void this._ensurePositionDataChannel();
+        return true;
+    }
 
-        for (const remoteId of [...this.playerManager.remotePlayers.keys()]) {
-            if (active.has(remoteId)) continue;
-            this._remoteAircraftOccupied.delete(remoteId);
-            this.playerManager.removeRemotePlayer(remoteId);
+    startSendingUpdates(characterController) {
+        this._characterControllerForUpdates = characterController;
+        if (this.updateInterval) {
+            clearInterval(this.updateInterval);
+        }
+        this.updateInterval = setInterval(() => {
+            if (!this.socket || !characterController) return;
+            const updateData = this._buildPlayerUpdatePayload(characterController);
+            if (!updateData) return;
+
+            const sentDc =
+                this.positionDataChannel?.isReady &&
+                this.positionDataChannel.sendMotion({
+                    position: updateData.position,
+                    rotation: updateData.rotation,
+                    quaternion: updateData.quaternion,
+                    animState: updateData.animState,
+                    timestamp: updateData.timestamp,
+                    world: updateData.world,
+                });
+
+            if (!sentDc) {
+                this.socket.emit('player-update', updateData);
+            } else {
+                const { position, rotation, quaternion, animState, timestamp, world, ...rest } =
+                    updateData;
+                if (Object.keys(rest).length > 0 || rest.adminInvisible !== undefined) {
+                    this.socket.emit('player-update', {
+                        ...rest,
+                        timestamp,
+                        world,
+                        adminInvisible: updateData.adminInvisible,
+                    });
+                }
+            }
+        }, 33);
+    }
+
+    /**
+     * @param {object} player
+     */
+    async _createRemotePlayerIfReady(player) {
+        const key = this._avatarKeyForPlayer(player);
+        if (player?.id) {
+            this._mapSocketPresence(player.id, player.presenceId || player.id);
+        }
+        if (key === this.myPresenceId || player.id === this.myPlayerId) return;
+        const patched = { ...player, id: key };
+        return super._createRemotePlayerIfReady(patched);
+    }
+
+    changeWorld(worldId, options = {}, callback) {
+        const wrapped = (err) => {
+            if (!err) {
+                this.positionDataChannel?.teardown();
+                void this._ensurePositionDataChannel();
+            }
+            if (typeof callback === 'function') callback(err);
+        };
+        if (typeof callback === 'function') {
+            super.changeWorld(worldId, options, wrapped);
+        } else {
+            super.changeWorld(worldId, options);
+            this.positionDataChannel?.teardown();
+            void this._ensurePositionDataChannel();
         }
     }
 
@@ -97,5 +290,26 @@ export default class TenantNetworkManager extends NetworkManager {
     async flushPendingRemotePlayers() {
         this._enqueueSnapshotRemotePlayersForCreate();
         return super.flushPendingRemotePlayers();
+    }
+
+    /**
+     * Playwright / 検証用
+     */
+    getPositionTransportDiagnostics() {
+        return {
+            mode: this.positionTransportMode,
+            dcReady: Boolean(this.positionDataChannel?.isReady),
+            stats: this.positionDataChannel?.stats ?? null,
+            myPresenceId: this.myPresenceId,
+        };
+    }
+
+    setPositionSocketFallback(forced) {
+        this.positionDataChannel?.setForceSocketFallback(forced);
+        if (forced) {
+            this.positionTransportMode = 'socket';
+        } else {
+            void this._ensurePositionDataChannel();
+        }
     }
 }
