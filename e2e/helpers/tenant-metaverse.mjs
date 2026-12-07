@@ -129,6 +129,8 @@ export async function setAdminToken(page, token) {
  * @param {import('@playwright/test').Page} page
  */
 export async function expectMetaverseReady(page) {
+    const readyMs = Number(process.env.E2E_METAVERSE_READY_MS || 120_000);
+    const worldNameMs = Number(process.env.E2E_METAVERSE_WORLD_NAME_MS || 180_000);
     const consoleLines = [];
     page.on('console', (msg) => {
         consoleLines.push(`[${msg.type()}] ${msg.text()}`);
@@ -145,7 +147,7 @@ export async function expectMetaverseReady(page) {
     await expect(page.locator('#canvas')).toBeVisible({ timeout: 30_000 });
     await expect
         .poll(async () => page.locator('html').getAttribute('data-tenant-metaverse-ready'), {
-            timeout: 120_000,
+            timeout: readyMs,
         })
         .toBe('true');
 
@@ -158,7 +160,7 @@ export async function expectMetaverseReady(page) {
     expect(fatal, `console fatal errors: ${fatal.join(' | ')}`).toEqual([]);
 
     await expect
-        .poll(async () => page.locator('#world-name').textContent(), { timeout: 180_000 })
+        .poll(async () => page.locator('#world-name').textContent(), { timeout: worldNameMs })
         .not.toBe('-');
     await expect(page.locator('#menu-bar')).toBeVisible();
 }
