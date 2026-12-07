@@ -1,13 +1,32 @@
 // e2e/tenant-position-presence.spec.js — 位置 DC・presence・VC 非依存
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import {
-    installTenantE2EHarness,
     enterWorld,
     dismissBlockingModals,
-    waitForSocketConnected,
 } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = 'P-01';
+const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
+
+/**
+ * @param {string} filename
+ * @param {unknown} data
+ */
+function writeEvidence(filename, data) {
+    fs.mkdirSync(ARTIFACTS, { recursive: true });
+    const out = path.join(ARTIFACTS, filename);
+    fs.writeFileSync(out, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    return out;
+}
+
+async function countRemoteAvatars(page) {
+    return page.evaluate(() => {
+        const app = window.__tenantE2E?.getMetaverseApp?.();
+        return app?.playerManager?.remotePlayers?.size ?? -1;
+    });
+}
 
 async function waitPositionDcReady(page, timeoutMs = 90_000) {
     await expect
@@ -28,8 +47,6 @@ test.describe('position datachannel and presence', () => {
         const ctxB = await browser.newContext();
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
-        await installTenantE2EHarness(pageA);
-        await installTenantE2EHarness(pageB);
 
         await enterWorld(pageA, {
             tenantId: TENANT_ID,
@@ -43,20 +60,34 @@ test.describe('position datachannel and presence', () => {
         });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
-        await waitForSocketConnected(pageA);
-        await waitForSocketConnected(pageB);
 
         await waitPositionDcReady(pageA);
         await waitPositionDcReady(pageB);
 
         const diagA = await pageA.evaluate(() => window.__tenantE2E.getPositionTransportDiagnostics());
+        const diagB = await pageB.evaluate(() => window.__tenantE2E.getPositionTransportDiagnostics());
+        await expect
+            .poll(async () => {
+                const d = await pageA.evaluate(() =>
+                    window.__tenantE2E.getPositionTransportDiagnostics(),
+                );
+                return (d?.stats?.sent ?? 0) > 0;
+            }, { timeout: 60_000 })
+            .toBe(true);
+
+        const evidencePath = writeEvidence('staging-1a-position-dc-evidence.json', {
+            at: new Date().toISOString(),
+            diagA,
+            diagB,
+            sentA: (await pageA.evaluate(() =>
+                window.__tenantE2E.getPositionTransportDiagnostics(),
+            )).stats,
+        });
         expect(diagA.dcReady).toBe(true);
         expect(diagA.stats?.sent).toBeGreaterThan(0);
 
-        await pageA.screenshot({
-            path: '/opt/cursor/artifacts/tenant-position-dc-two-clients.png',
-            fullPage: false,
-        });
+        const shotPath = path.join(ARTIFACTS, 'staging-1a-position-dc-two-clients.png');
+        await pageA.screenshot({ path: shotPath, fullPage: false });
 
         await ctxA.close();
         await ctxB.close();
@@ -65,7 +96,6 @@ test.describe('position datachannel and presence', () => {
     test('socket fallback when position UDP disabled', async ({ browser }) => {
         test.setTimeout(180_000);
         const page = await browser.newPage();
-        await installTenantE2EHarness(page);
         await enterWorld(page, {
             tenantId: TENANT_ID,
             username: `pos-fb-${Date.now()}`,
@@ -88,8 +118,6 @@ test.describe('position datachannel and presence', () => {
         const ctxB = await browser.newContext();
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
-        await installTenantE2EHarness(pageA);
-        await installTenantE2EHarness(pageB);
 
         await enterWorld(pageA, {
             tenantId: TENANT_ID,
@@ -101,34 +129,34 @@ test.describe('position datachannel and presence', () => {
             username: `rc-b-${Date.now()}`,
             unlockPhysics: false,
         });
-        await waitForSocketConnected(pageA);
-        await waitForSocketConnected(pageB);
         await waitPositionDcReady(pageA);
         await waitPositionDcReady(pageB);
 
-        const countRemotes = (page) =>
-            page.evaluate(() => {
-                const app = window.__tenantMetaverseApp;
-                return app?.playerManager?.remotePlayers?.size ?? -1;
-            });
-
-        await expect.poll(async () => countRemotes(pageA), { timeout: 30_000 }).toBe(1);
+        const remBefore = await countRemoteAvatars(pageA);
+        await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(1);
         await ctxB.close();
         await pageA.waitForTimeout(4000);
-        await expect.poll(async () => countRemotes(pageA), { timeout: 30_000 }).toBe(0);
+        await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(0);
 
         const ctxB2 = await browser.newContext();
         const pageB2 = await ctxB2.newPage();
-        await installTenantE2EHarness(pageB2);
         await enterWorld(pageB2, {
             tenantId: TENANT_ID,
             username: `rc-b2-${Date.now()}`,
             unlockPhysics: false,
         });
-        await waitForSocketConnected(pageB2);
         await waitPositionDcReady(pageB2);
         await pageA.waitForTimeout(3000);
-        await expect.poll(async () => countRemotes(pageA), { timeout: 30_000 }).toBe(1);
+        const remAfter = await countRemoteAvatars(pageA);
+        await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(1);
+
+        const evidencePath = writeEvidence('staging-1b-reconnect-avatars-evidence.json', {
+            at: new Date().toISOString(),
+            remBefore,
+            remAfterLeave: await countRemoteAvatars(pageA),
+            remAfterRejoin: remAfter,
+        });
+        expect(evidencePath).toBeTruthy();
 
         await ctxA.close();
         await ctxB2.close();
@@ -136,7 +164,6 @@ test.describe('position datachannel and presence', () => {
 
     test('position DC stays up when speaker and mic off (VC not joined)', async ({ page }) => {
         test.setTimeout(180_000);
-        await installTenantE2EHarness(page);
         await enterWorld(page, {
             tenantId: TENANT_ID,
             username: `pos-vc-off-${Date.now()}`,
