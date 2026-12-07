@@ -19,6 +19,7 @@ export {
     enableDeveloperMode,
     waitForSocketConnected,
     fetchAdminMetaverseToken,
+    setGuestUsername,
 };
 
 /**
