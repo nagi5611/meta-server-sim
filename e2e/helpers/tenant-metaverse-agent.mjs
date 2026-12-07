@@ -17,6 +17,7 @@ export {
     ADMIN_USER,
     installTenantE2EHarness,
     enableDeveloperMode,
+    setGuestUsername,
     waitForSocketConnected,
     fetchAdminMetaverseToken,
 };
