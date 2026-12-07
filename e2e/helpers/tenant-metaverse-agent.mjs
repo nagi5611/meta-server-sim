@@ -599,6 +599,18 @@ export async function dismissTenantLoginGate(page) {
  *   waitSocket?: boolean;
  * }} [options]
  */
+/**
+ * Socket を意図的に切断してからコンテキストを閉じる（強制終了だとサーバー検知が遅れる）
+ * @param {import('@playwright/test').Page} page
+ */
+export async function leaveWorldGracefully(page) {
+    await page.evaluate(() => {
+        const nm = window.__tenantE2E?.getNetworkManager?.();
+        nm?.disconnect?.();
+    });
+    await page.waitForTimeout(800);
+}
+
 export async function enterWorld(page, options = {}) {
     const tenantId = options.tenantId ?? TENANT_ID;
     const unlockPhysics = options.unlockPhysics !== false;
