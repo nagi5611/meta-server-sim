@@ -31,7 +31,8 @@ export default defineConfig({
     projects: [
         {
             name: 'staging-pr120',
-            testMatch: /tenant-position-presence\.spec\.js|tenant-vc-local\.spec\.js/,
+            testMatch:
+                /tenant-position-presence\.spec\.js|tenant-vc-local\.spec\.js|prod-vc-duplex\.spec\.js/,
         },
     ],
 });
