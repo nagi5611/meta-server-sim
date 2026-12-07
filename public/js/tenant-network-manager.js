@@ -240,6 +240,25 @@ export default class TenantNetworkManager extends NetworkManager {
         const ok = await super.connect(adminEntryPromise);
         if (!ok) return false;
         this._bindTenantPresenceHandlers();
+        this.socket.on('players-update', (snapshot) => {
+            const players = snapshot?.players || snapshot;
+            if (!Array.isArray(players)) return;
+            const inRoom = new Set();
+            for (const player of players) {
+                if (player.id === this.myPlayerId) continue;
+                if (player.world !== this.currentWorld) continue;
+                const key = this._avatarKeyForPlayer(player);
+                if (player.id) {
+                    this._mapSocketPresence(player.id, player.presenceId || key);
+                }
+                inRoom.add(key);
+            }
+            for (const presenceId of [...this.knownRemotePresenceIds]) {
+                if (!inRoom.has(presenceId)) {
+                    this._removeAvatarByPresenceId(presenceId);
+                }
+            }
+        });
         this.socket.off('player-left');
         this.socket.on('player-left', (playerId) => {
             console.log('Player left:', playerId);
