@@ -61,11 +61,13 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 tenantId: TENANT_ID,
                 username: nameA,
                 unlockPhysics: false,
+                waitSocket: false,
             });
             await enterWorld(pageB, {
                 tenantId: TENANT_ID,
                 username: nameB,
                 unlockPhysics: false,
+                waitSocket: false,
             });
 
             const aInfo = await readPresenceDebug(pageA);
@@ -76,13 +78,13 @@ test.describe('tenant presence and chat notices (two clients)', () => {
 
             await expect
                 .poll(async () => (await readPresenceDebug(pageB)).remoteCount, {
-                    timeout: 120_000,
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
                 })
                 .toBeGreaterThanOrEqual(1);
 
             await expect
                 .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
-                    timeout: 120_000,
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
                 })
                 .toBeGreaterThanOrEqual(1);
 
@@ -92,7 +94,7 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                     return dbg.systemMessages.some((text) =>
                         systemMessageIndicatesJoin(text, nameB),
                     );
-                }, { timeout: 120_000 })
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
                 .toBe(true);
 
             await pageB.screenshot({
@@ -104,7 +106,7 @@ test.describe('tenant presence and chat notices (two clients)', () => {
 
             await expect
                 .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
-                    timeout: 120_000,
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
                 })
                 .toBe(0);
 
@@ -114,7 +116,7 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                     return dbg.systemMessages.some((text) =>
                         systemMessageIndicatesLeave(text, nameB),
                     );
-                }, { timeout: 120_000 })
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
                 .toBe(true);
 
             await pageA.screenshot({
