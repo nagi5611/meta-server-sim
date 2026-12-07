@@ -16,6 +16,14 @@ import ChatManager from './tenant-chat-manager.js';
 import MenuManager from '../../../metaverse-simple/public/js/menu-manager.js';
 import VoiceChatManager from '../../../metaverse-simple/public/js/voice-chat-manager.js';
 import VideoChatManager from '../../../metaverse-simple/public/js/video-chat-manager.js';
+import {
+    patchVoiceChatManager,
+    patchVideoChatManager,
+    wireTenantVcReconnectHandlers,
+} from './tenant-vc-reconnect-fixes.js';
+
+patchVoiceChatManager(VoiceChatManager);
+patchVideoChatManager(VideoChatManager);
 import CaptionManager from '../../../metaverse-simple/public/js/caption-manager.js';
 import TenantPlayerActionMenu from './tenant-player-action-menu.js';
 import MobileUIManager from '../../../metaverse-simple/public/js/mobile-ui-manager.js';
@@ -563,6 +571,7 @@ class TenantMetaverseApp {
 
         this.voiceChatManager = new VoiceChatManager(this.networkManager.socket);
         this.videoChatManager = new VideoChatManager(this.networkManager.socket);
+        wireTenantVcReconnectHandlers(this);
         await this._joinVoiceAndVideoIfReady();
 
         this.chatManager = new ChatManager(
@@ -1075,18 +1084,25 @@ class TenantMetaverseApp {
      */
     async _safeMediaRoomChange(manager, roomId) {
         if (!manager || !roomId) return;
-        if (typeof manager.leaveRoom === 'function' && manager.isJoined) {
-            try {
-                await manager.leaveRoom();
-            } catch (e) {
-                console.warn('[VC] leaveRoom before change failed:', e);
-            }
-        }
-        if (typeof manager.joinRoom === 'function') {
-            await manager.joinRoom(roomId);
-        } else if (typeof manager.changeRoom === 'function') {
-            await manager.changeRoom(roomId);
-        }
+        const prior = manager.__safeMediaRoomChain ?? Promise.resolve();
+        const next = prior
+            .catch(() => {})
+            .then(async () => {
+                if (typeof manager.leaveRoom === 'function' && manager.isJoined) {
+                    try {
+                        await manager.leaveRoom();
+                    } catch (e) {
+                        console.warn('[VC] leaveRoom before change failed:', e);
+                    }
+                }
+                if (typeof manager.joinRoom === 'function') {
+                    await manager.joinRoom(roomId);
+                } else if (typeof manager.changeRoom === 'function') {
+                    await manager.changeRoom(roomId);
+                }
+            });
+        manager.__safeMediaRoomChain = next;
+        await next;
     }
 
     async onWorldChanged(world) {
@@ -1159,23 +1175,15 @@ class TenantMetaverseApp {
     async _joinVoiceAndVideoIfReady() {
         if (!this.networkManager?.socket?.connected) return;
         const roomId = this.worldManager?.getCurrentWorldId() || DEFAULT_ROOM;
-        const joinTasks = [];
         if (this.voiceChatManager && !this.voiceChatManager.isJoined) {
-            joinTasks.push(
-                this._safeMediaRoomChange(this.voiceChatManager, roomId).catch((error) => {
-                    console.error('[VC] Failed to auto-join:', error);
-                }),
-            );
+            await this._safeMediaRoomChange(this.voiceChatManager, roomId).catch((error) => {
+                console.error('[VC] Failed to auto-join:', error);
+            });
         }
         if (this.videoChatManager && !this.videoChatManager.isJoined) {
-            joinTasks.push(
-                this._safeMediaRoomChange(this.videoChatManager, roomId).catch((error) => {
-                    console.error('[Video VC] Failed to auto-join:', error);
-                }),
-            );
-        }
-        if (joinTasks.length) {
-            await Promise.all(joinTasks);
+            await this._safeMediaRoomChange(this.videoChatManager, roomId).catch((error) => {
+                console.error('[Video VC] Failed to auto-join:', error);
+            });
         }
     }
 
