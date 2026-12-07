@@ -181,8 +181,10 @@ export async function gotoTenantMetaverse(page, tenantId = TENANT_ID) {
  * Socket.io 接続完了を待つ
  * @param {import('@playwright/test').Page} page
  */
-export async function waitForSocketConnected(page) {
-    const socketReadyMs = Number(process.env.E2E_SOCKET_READY_MS || 120_000);
+export async function waitForSocketConnected(page, timeoutMs) {
+    const socketReadyMs = Number(
+        timeoutMs ?? process.env.E2E_SOCKET_READY_MS ?? 120_000,
+    );
     let stableTicks = 0;
     await expect
         .poll(
@@ -190,7 +192,8 @@ export async function waitForSocketConnected(page) {
                 try {
                     const ready = await page.evaluate(() => {
                         const e2e = window.__tenantE2E;
-                        const sock = e2e?.getSocket?.();
+                        if (!e2e?.getSocket) return false;
+                        const sock = e2e.getSocket();
                         if (!sock?.connected) return false;
                         const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
                         if (!ping || ping.reconnecting) return false;
