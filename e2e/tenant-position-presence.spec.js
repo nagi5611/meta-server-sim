@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import {
     enterWorld,
     dismissBlockingModals,
+    leaveWorldGracefully,
 } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = 'P-01';
@@ -134,8 +135,9 @@ test.describe('position datachannel and presence', () => {
 
         const remBefore = await countRemoteAvatars(pageA);
         await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(1);
+        await leaveWorldGracefully(pageB);
         await ctxB.close();
-        await pageA.waitForTimeout(4000);
+        await pageA.waitForTimeout(2000);
         await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(0);
 
         const ctxB2 = await browser.newContext();
