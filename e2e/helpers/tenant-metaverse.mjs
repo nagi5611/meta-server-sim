@@ -181,6 +181,7 @@ export async function gotoTenantMetaverse(page, tenantId = TENANT_ID) {
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForSocketConnected(page) {
+    const socketReadyMs = Number(process.env.E2E_SOCKET_READY_MS || 120_000);
     let stableTicks = 0;
     await expect
         .poll(
@@ -209,7 +210,7 @@ export async function waitForSocketConnected(page) {
                     throw err;
                 }
             },
-            { timeout: 120_000 },
+            { timeout: socketReadyMs },
         )
         .toBe(true);
 }
