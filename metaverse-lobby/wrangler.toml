@@ -1,3 +1,4 @@
+# CI redeploy retry after concurrent secret upload race (2026-12-07)
 name = "metaverse-lobby"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
