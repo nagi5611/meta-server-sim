@@ -1,6 +1,12 @@
 // e2e/prod-vc-duplex.spec.js — 本番: 2 クライアント音声・ビデオ VC 双方向（WebRTC シグナリング + consumer）
 import { test, expect } from '@playwright/test';
-import { enterWorld, dismissBlockingModals } from './helpers/tenant-metaverse-agent.mjs';
+import {
+    enterWorld,
+    dismissBlockingModals,
+    installTenantE2EHarness,
+    setGuestUsername,
+} from './helpers/tenant-metaverse-agent.mjs';
+import { expectMetaverseReady } from './helpers/tenant-metaverse.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
 
@@ -52,8 +58,16 @@ test.describe('production VC duplex', () => {
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
-        await enterWorld(pageA, { tenantId: TENANT_ID, username: `vc-a-${Date.now()}` });
-        await enterWorld(pageB, { tenantId: TENANT_ID, username: `vc-b-${Date.now()}` });
+        await enterWorld(pageA, {
+            tenantId: TENANT_ID,
+            username: `vc-a-${Date.now()}`,
+            unlockPhysics: false,
+        });
+        await enterWorld(pageB, {
+            tenantId: TENANT_ID,
+            username: `vc-b-${Date.now()}`,
+            unlockPhysics: false,
+        });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
 

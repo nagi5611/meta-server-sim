@@ -17,6 +17,7 @@ export {
     ADMIN_USER,
     installTenantE2EHarness,
     enableDeveloperMode,
+    setGuestUsername,
     waitForSocketConnected,
     fetchAdminMetaverseToken,
 };
@@ -258,6 +259,36 @@ export async function getSceneDebugInfo(page) {
  *   waitSocket?: boolean;
  * }} [options]
  */
+/**
+ * テナントログインゲート（表示名必須）を通過
+ * @param {import('@playwright/test').Page} page
+ */
+export async function dismissTenantLoginGate(page) {
+    const enter = page.locator('#tenant-login-enter-btn');
+    const gateOpen = await page
+        .evaluate(() => document.body.classList.contains('tenant-login-gate-open'))
+        .catch(() => false);
+    if (!gateOpen) return;
+    const nameInput = page.locator('#tenant-login-display-name');
+    if (await nameInput.isVisible({ timeout: 5000 }).catch(() => false)) {
+        const existing = await nameInput.inputValue().catch(() => '');
+        if (!existing.trim()) {
+            await nameInput.fill(`E2E-${Date.now()}`, { timeout: 10_000 });
+        }
+    }
+    if (await enter.isVisible({ timeout: 5000 }).catch(() => false)) {
+        await enter.click({ timeout: 15_000, force: true }).catch(async () => {
+            await page.evaluate(() => document.getElementById('tenant-login-enter-btn')?.click());
+        });
+    }
+    await page
+        .waitForFunction(
+            () => !document.body.classList.contains('tenant-login-gate-open'),
+            { timeout: 60_000 },
+        )
+        .catch(() => undefined);
+}
+
 export async function enterWorld(page, options = {}) {
     const tenantId = options.tenantId ?? TENANT_ID;
     const unlockPhysics = options.unlockPhysics !== false;
@@ -273,6 +304,7 @@ export async function enterWorld(page, options = {}) {
         : await loginAsGuest(page);
 
     await page.goto(`/${tenantId}/`);
+    await dismissTenantLoginGate(page);
     await expectMetaverseReady(page);
     await dismissBlockingModals(page);
 
