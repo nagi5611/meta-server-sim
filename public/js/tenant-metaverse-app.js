@@ -9,7 +9,7 @@ import SceneManager from '../../../metaverse-simple/public/js/scene-manager.js';
 import PhysicsManager from '../../../metaverse-simple/public/js/physics-manager.js';
 import CharacterController from '../../../metaverse-simple/public/js/character-controller.js';
 import PlayerManager from './tenant-player-manager.js';
-import NetworkManager from '../../../metaverse-simple/public/js/network-manager.js';
+import TenantNetworkManager from './tenant-network-manager.js';
 import WorldManager from '../../../metaverse-simple/public/js/world-manager.js';
 import UIManager from '../../../metaverse-simple/public/js/ui-manager.js';
 import ChatManager from './tenant-chat-manager.js';
@@ -511,7 +511,7 @@ class TenantMetaverseApp {
             this.fdsSmokeManager,
             this.playerManager,
         );
-        this.networkManager = new NetworkManager(this.playerManager);
+        this.networkManager = new TenantNetworkManager(this.playerManager);
         this.networkManager.setWorldViewDisplayReady(false);
         this.networkManager.currentWorld = defaultWorldId;
         this.networkManager.setPostConnectHandler(async () => {
@@ -528,6 +528,14 @@ class TenantMetaverseApp {
             window.__tenantInitPhase = 'after-socket-connect';
             this._publishTenantE2EHarness();
         }
+
+        this.chatManager = new ChatManager(
+            this.networkManager,
+            this.playerManager,
+            this.sceneManager,
+            { initialMinimized: this.isMobileMode },
+        );
+        this.chatManager.setPlayerBlockedCheck((id) => this.playerBlockList.has(id));
 
         ensureViewDistanceCoversWorldModels(
             this.sceneManager,
@@ -565,14 +573,7 @@ class TenantMetaverseApp {
         this.videoChatManager = new VideoChatManager(this.networkManager.socket);
         await this._joinVoiceAndVideoIfReady();
 
-        this.chatManager = new ChatManager(
-            this.networkManager,
-            this.playerManager,
-            this.sceneManager,
-            { initialMinimized: this.isMobileMode },
-        );
         this.chatManager.setCharacterController(this.characterController);
-        this.chatManager.setPlayerBlockedCheck((id) => this.playerBlockList.has(id));
 
         this.captionManager = new CaptionManager(
             this.networkManager,
@@ -717,6 +718,12 @@ class TenantMetaverseApp {
         this.characterController.setSuspendPhysicsUntilGameplayInput(true);
         IdleControlHint.start(this);
 
+        const socketRestarted = await this.networkManager.ensureConnectedAfterDisplayReady();
+        if (socketRestarted) {
+            this._rewireSocketConsumers();
+            void this._joinVoiceAndVideoIfReady();
+        }
+
         this.clock = performance.now();
         this._frameCallback = (timeMs) => this.frameUpdate(timeMs);
         const renderer = this.sceneManager.getRenderer();
@@ -751,6 +758,15 @@ class TenantMetaverseApp {
                 getVideoChatManager: () => this.videoChatManager ?? null,
                 getChatManager: () => this.chatManager ?? null,
                 getNetworkManager: () => this.networkManager ?? null,
+                getRemotePlayerCount: () => this.playerManager?.remotePlayers?.size ?? 0,
+                getRemotePlayerIds: () =>
+                    this.playerManager?.remotePlayers
+                        ? [...this.playerManager.remotePlayers.keys()]
+                        : [],
+                getChatSystemMessageTexts: () =>
+                    (this.chatManager?.getMessagesSnapshot?.() ?? [])
+                        .filter((m) => m.isSystem)
+                        .map((m) => m.text),
                 getCurrentWorldId: () => this.worldManager?.getCurrentWorldId?.() ?? null,
                 fdsSmokeHasEntries: () => Boolean(this.fdsSmokeManager?.hasEntries()),
                 countMeshesNamed: (name) => {
@@ -1142,6 +1158,19 @@ class TenantMetaverseApp {
         }
         await this._applyInitialRoomSync();
         await this._joinVoiceAndVideoIfReady();
+    }
+
+    /**
+     * Socket 差し替え後に socket 参照を持つ各マネージャを更新する
+     */
+    _rewireSocketConsumers() {
+        const sock = this.networkManager?.socket;
+        if (!sock) return;
+        if (this.taikoGameManager?.setSocket) this.taikoGameManager.setSocket(sock);
+        if (this.voiceChatManager) this.voiceChatManager.socket = sock;
+        if (this.videoChatManager) this.videoChatManager.socket = sock;
+        if (this.captionManager?.setSocket) this.captionManager.setSocket(sock);
+        if (this.chatManager?.rebindNetworkEvents) this.chatManager.rebindNetworkEvents();
     }
 
     async _applyInitialRoomSync() {
