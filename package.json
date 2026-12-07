@@ -60,7 +60,7 @@
         "express": "^4.18.2",
         "express-rate-limit": "^8.7.4",
         "fflate": "^0.8.3",
-        "mediasoup": "^3.26.0",
+        "mediasoup": "^3.34.0",
         "mediasoup-client": "^3.26.0",
         "multer": "^2.3.0",
         "semver": "^7.8.6",
