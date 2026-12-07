@@ -19,7 +19,7 @@ export default defineConfig({
             password: adminPassword,
         },
     },
-    testMatch: /(production-|prod-).*\.spec\.js/,
+    testMatch: /(production-|prod-|tenant-presence-chat-two-clients).*\.spec\.js/,
     projects: [
         {
             name: 'production',

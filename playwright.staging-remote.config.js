@@ -39,5 +39,9 @@ export default defineConfig({
             name: 'staging-admin-draft-mutation',
             testMatch: /tenant-world-edit-draft-mutation\.spec\.js/,
         },
+        {
+            name: 'staging-presence',
+            testMatch: /tenant-presence-chat-two-clients\.spec\.js/,
+        },
     ],
 });
