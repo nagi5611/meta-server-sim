@@ -63,26 +63,19 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 unlockPhysics: false,
                 waitSocket: false,
             });
+            await waitForSocketConnected(pageA);
             await enterWorld(pageB, {
                 tenantId: TENANT_ID,
                 username: nameB,
                 unlockPhysics: false,
                 waitSocket: false,
             });
-
-            await expect
-                .poll(async () => (await readPresenceDebug(pageA)).socketId, {
-                    timeout: PRESENCE_POLL_TIMEOUT_MS,
-                })
-                .toBeTruthy();
-            await expect
-                .poll(async () => (await readPresenceDebug(pageB)).socketId, {
-                    timeout: PRESENCE_POLL_TIMEOUT_MS,
-                })
-                .toBeTruthy();
+            await waitForSocketConnected(pageB);
 
             const aInfo = await readPresenceDebug(pageA);
             const bInfo = await readPresenceDebug(pageB);
+            expect(aInfo.socketId).toBeTruthy();
+            expect(bInfo.socketId).toBeTruthy();
             expect(aInfo.socketId).not.toEqual(bInfo.socketId);
 
             await expect
