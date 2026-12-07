@@ -58,23 +58,41 @@ test.describe('tenant room presence overlay', () => {
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
-        await enterWorld(pageA, {
-            tenantId: TENANT_ID,
-            username: nameA,
-            unlockPhysics: false,
-            waitSocket: false,
-        });
-        await enterWorld(pageB, {
-            tenantId: TENANT_ID,
-            username: nameB,
-            unlockPhysics: false,
-            waitSocket: false,
-        });
+        await Promise.all([
+            enterWorld(pageA, {
+                tenantId: TENANT_ID,
+                username: nameA,
+                unlockPhysics: false,
+                waitSocket: false,
+            }),
+            enterWorld(pageB, {
+                tenantId: TENANT_ID,
+                username: nameB,
+                unlockPhysics: false,
+                waitSocket: false,
+            }),
+        ]);
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
 
         await waitForOverlayReady(pageA);
         await waitForOverlayReady(pageB);
+
+        await expect
+            .poll(
+                async () => {
+                    const remoteOk = await pageA.evaluate(() => {
+                        const a = window.__tenantE2E?.getRemotePlayerCount?.() ?? 0;
+                        const b =
+                            window.__tenantE2E?.getMetaverseApp?.()?.playerManager?.remotePlayers
+                                ?.size ?? 0;
+                        return a >= 1 || b >= 1;
+                    });
+                    return remoteOk;
+                },
+                { timeout: READY_MS },
+            )
+            .toBe(true);
 
         await expect
             .poll(
