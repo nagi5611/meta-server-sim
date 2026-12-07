@@ -57,11 +57,13 @@ test.describe('production VC duplex', () => {
             tenantId: TENANT_ID,
             username: `vc-a-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await enterWorld(pageB, {
             tenantId: TENANT_ID,
             username: `vc-b-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
