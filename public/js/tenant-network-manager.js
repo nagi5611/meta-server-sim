@@ -5,6 +5,14 @@ import { listPresenceIdsToPrune } from '../../lib/player-presence-id.js';
 import { decodePositionMotion } from '../../lib/tenant-position-motion.js';
 import { TenantPositionDataChannel } from './tenant-position-datachannel.js';
 
+/** Playwright E2E: ping 猶予を connect イベントより前に適用する */
+function isTenantE2EHarnessEnabled() {
+    return (
+        document.documentElement?.dataset?.e2eHarness === '1' ||
+        window.__TENANT_E2E_HARNESS__ === '1'
+    );
+}
+
 export default class TenantNetworkManager extends NetworkManager {
     constructor(playerManager) {
         super(playerManager);
@@ -176,7 +184,59 @@ export default class TenantNetworkManager extends NetworkManager {
         }
     }
 
+    _applyE2EHarnessNetworkTuning() {
+        if (!isTenantE2EHarnessEnabled()) return;
+        this.NO_RESPONSE_THRESHOLD_MS = 60_000;
+        this.lastPongTime = Date.now();
+    }
+
+    /**
+     * 切断後に engine が closed のとき socket.connect() は InvalidStateError になるため restart する
+     */
+    async _tryReconnect() {
+        if (this._intentionalDisconnect || !this.socket || this._reconnectInFlight) return;
+
+        if (this.socket.connected && !this._isUnresponsive()) {
+            this.stopReconnectAttempts();
+            return;
+        }
+
+        this._reconnectInFlight = true;
+        try {
+            if (this.socket.connected && this._isUnresponsive()) {
+                console.warn('[Net] No server response for 3s — forcing disconnect before reconnect');
+                this.socket.disconnect();
+            }
+
+            if (!this.socket.connected) {
+                const engineState = this.socket.io?.engine?.readyState;
+                if (engineState === 'closed') {
+                    console.warn('[Net] Socket engine closed — restarting connection');
+                    await this.restartConnection();
+                    return;
+                }
+                console.log('[Net] Attempting reconnect…');
+                try {
+                    this.socket.connect();
+                } catch (err) {
+                    console.warn('[Net] socket.connect() failed — restarting connection:', err);
+                    await this.restartConnection();
+                }
+            }
+        } catch (err) {
+            console.warn('[Net] Reconnect attempt failed:', err);
+            try {
+                await this.restartConnection();
+            } catch (restartErr) {
+                console.warn('[Net] restartConnection after reconnect failure:', restartErr);
+            }
+        } finally {
+            this._reconnectInFlight = false;
+        }
+    }
+
     async connect(adminEntryPromise = null) {
+        this._applyE2EHarnessNetworkTuning();
         const ok = await super.connect(adminEntryPromise);
         if (!ok) return false;
         this._bindTenantPresenceHandlers();
