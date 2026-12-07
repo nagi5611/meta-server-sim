@@ -5,15 +5,33 @@ import { test, expect } from '@playwright/test';
 import {
     enterWorld,
     dismissBlockingModals,
-    clickTenantMenuButton,
-    joinVoiceAndUnmute,
+    enableVoiceSpeaker,
+    enableVoiceMic,
     waitForVoiceRoomJoined,
+    waitForVoiceRecvTransport,
+    waitForVoiceSendTransport,
     waitForVoiceVcDuplexState,
+    waitForVideoRoomJoined,
+    enableVideoRecv,
+    startVideoCameraE2E,
+    waitForVideoSendTransport,
     waitForVideoVcDuplexState,
 } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
+const BASE_URL = (process.env.E2E_BASE_URL || 'https://sim.mmh-virtual.jp').replace(/\/$/, '');
 const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
+
+/**
+ * @param {import('@playwright/test').Browser} browser
+ */
+async function newVcDuplexContext(browser) {
+    const context = await browser.newContext({
+        permissions: ['microphone', 'camera'],
+    });
+    await context.grantPermissions(['microphone', 'camera'], { origin: BASE_URL });
+    return context;
+}
 
 /**
  * @param {string} filename
@@ -30,8 +48,8 @@ test.describe('production VC duplex', () => {
     test('two clients audio VC: remote consumer appears', async ({ browser }) => {
         test.setTimeout(420_000);
 
-        const ctxA = await browser.newContext();
-        const ctxB = await browser.newContext();
+        const ctxA = await newVcDuplexContext(browser);
+        const ctxB = await newVcDuplexContext(browser);
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
@@ -50,8 +68,14 @@ test.describe('production VC duplex', () => {
 
         await waitForVoiceRoomJoined(pageA);
         await waitForVoiceRoomJoined(pageB);
-        await joinVoiceAndUnmute(pageA);
-        await joinVoiceAndUnmute(pageB);
+        await enableVoiceSpeaker(pageA);
+        await enableVoiceSpeaker(pageB);
+        await waitForVoiceRecvTransport(pageA);
+        await waitForVoiceRecvTransport(pageB);
+        await enableVoiceMic(pageA);
+        await enableVoiceMic(pageB);
+        await waitForVoiceSendTransport(pageA);
+        await waitForVoiceSendTransport(pageB);
 
         const stateA = await waitForVoiceVcDuplexState(pageA);
         const stateB = await waitForVoiceVcDuplexState(pageB);
@@ -81,8 +105,8 @@ test.describe('production VC duplex', () => {
     test('two clients video VC: remote video producer visible', async ({ browser }) => {
         test.setTimeout(420_000);
 
-        const ctxA = await browser.newContext();
-        const ctxB = await browser.newContext();
+        const ctxA = await newVcDuplexContext(browser);
+        const ctxB = await newVcDuplexContext(browser);
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
@@ -99,19 +123,14 @@ test.describe('production VC duplex', () => {
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
 
-        await clickTenantMenuButton(pageA, 'video-btn');
-        await clickTenantMenuButton(pageB, 'video-btn');
-        await expect(pageA.locator('#video-modal')).toHaveClass(/visible/, { timeout: 30_000 });
-        await expect(pageB.locator('#video-modal')).toHaveClass(/visible/, { timeout: 30_000 });
-
-        const startA = pageA.locator('#video-start-btn');
-        const startB = pageB.locator('#video-start-btn');
-        if (await startA.isVisible({ timeout: 5_000 }).catch(() => false)) {
-            await startA.evaluate((el) => el.click());
-        }
-        if (await startB.isVisible({ timeout: 5_000 }).catch(() => false)) {
-            await startB.evaluate((el) => el.click());
-        }
+        await waitForVideoRoomJoined(pageA);
+        await waitForVideoRoomJoined(pageB);
+        await startVideoCameraE2E(pageA);
+        await startVideoCameraE2E(pageB);
+        await waitForVideoSendTransport(pageA);
+        await waitForVideoSendTransport(pageB);
+        await enableVideoRecv(pageA);
+        await enableVideoRecv(pageB);
 
         const stateA = await waitForVideoVcDuplexState(pageA);
         const stateB = await waitForVideoVcDuplexState(pageB);
@@ -129,14 +148,10 @@ test.describe('production VC duplex', () => {
         expect(stateA.recv, JSON.stringify(stateA)).toBeTruthy();
         expect(stateB.send, JSON.stringify(stateB)).toBeTruthy();
         expect(stateB.recv, JSON.stringify(stateB)).toBeTruthy();
-        expect(
-            stateA.producers + (stateA.videoConsumers || 0),
-            `A: ${JSON.stringify(stateA)}`,
-        ).toBeGreaterThan(0);
-        expect(
-            stateB.consumers + (stateB.videoConsumers || 0),
-            `B: ${JSON.stringify(stateB)}`,
-        ).toBeGreaterThan(0);
+        expect(stateA.producers, `A: ${JSON.stringify(stateA)}`).toBeGreaterThan(0);
+        expect(stateA.videoConsumers, `A: ${JSON.stringify(stateA)}`).toBeGreaterThan(0);
+        expect(stateB.producers, `B: ${JSON.stringify(stateB)}`).toBeGreaterThan(0);
+        expect(stateB.videoConsumers, `B: ${JSON.stringify(stateB)}`).toBeGreaterThan(0);
 
         await ctxA.close();
         await ctxB.close();
