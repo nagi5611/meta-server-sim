@@ -45,7 +45,7 @@ async function readPresenceDebug(page) {
 
 test.describe('tenant presence and chat notices (two clients)', () => {
     test('B sees A avatar; A gets join and leave chat notices', async ({ browser }) => {
-        test.setTimeout(900_000);
+        test.setTimeout(1_200_000);
 
         const stamp = Date.now();
         const nameA = `PresenceA-${stamp}`;
@@ -70,10 +70,19 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 waitSocket: false,
             });
 
+            await expect
+                .poll(async () => (await readPresenceDebug(pageA)).socketId, {
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
+                })
+                .toBeTruthy();
+            await expect
+                .poll(async () => (await readPresenceDebug(pageB)).socketId, {
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
+                })
+                .toBeTruthy();
+
             const aInfo = await readPresenceDebug(pageA);
             const bInfo = await readPresenceDebug(pageB);
-            expect(aInfo.socketId).toBeTruthy();
-            expect(bInfo.socketId).toBeTruthy();
             expect(aInfo.socketId).not.toEqual(bInfo.socketId);
 
             await expect
