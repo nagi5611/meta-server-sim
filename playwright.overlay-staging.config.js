@@ -4,6 +4,16 @@ import { defineConfig } from '@playwright/test';
 
 dotenv.config();
 
+if (!process.env.E2E_METAVERSE_READY_MS) {
+    process.env.E2E_METAVERSE_READY_MS = '300000';
+}
+if (!process.env.E2E_SOCKET_READY_MS) {
+    process.env.E2E_SOCKET_READY_MS = '300000';
+}
+if (!process.env.E2E_PRESENCE_OVERLAY_READY_MS) {
+    process.env.E2E_PRESENCE_OVERLAY_READY_MS = '300000';
+}
+
 const port = process.env.METASIM_STAGING_PORT || '3104';
 const forwardHost = process.env.PLAYWRIGHT_FORWARD_HOST || 'staging.mmh-virtual.jp';
 const baseURL = process.env.E2E_BASE_URL || `http://127.0.0.1:${port}`;

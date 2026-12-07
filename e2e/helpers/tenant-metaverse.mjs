@@ -16,6 +16,7 @@ export async function installTenantE2EHarness(page) {
         document.documentElement.dataset.e2eHarness = '1';
         try {
             localStorage.setItem('metaverse-control-scheme', 'keyboard');
+            localStorage.setItem('tenant-room-presence-overlay-collapsed', '0');
         } catch {
             /* ignore */
         }
@@ -192,7 +193,10 @@ export async function waitForSocketConnected(page) {
                         const sock = e2e?.getSocket?.();
                         if (!sock?.connected) return false;
                         const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
-                        if (ping?.reconnecting) return false;
+                        if (!ping || ping.reconnecting) return false;
+                        if (typeof ping.pingMs !== 'number' || !Number.isFinite(ping.pingMs)) {
+                            return false;
+                        }
                         return true;
                     });
                     if (!ready) {

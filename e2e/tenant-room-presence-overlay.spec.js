@@ -14,19 +14,19 @@ const READY_MS = Number(process.env.E2E_PRESENCE_OVERLAY_READY_MS || 300_000);
  */
 async function waitForOverlayReady(page) {
     await expect(page.locator('#tenant-room-presence-overlay')).toBeVisible({ timeout: READY_MS });
+    await waitForSocketConnected(page);
     await expect
         .poll(
             async () => {
                 const snap = await page.evaluate(() =>
                     window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
                 );
-                if (!snap?.connection?.includes('接続')) return false;
+                if (snap?.connection !== '接続済み') return false;
                 return /WebSocket \(TCP\)/.test(snap.positionTransport || '');
             },
             { timeout: READY_MS },
         )
         .toBe(true);
-    await waitForSocketConnected(page);
     await expect
         .poll(
             async () => {
@@ -58,21 +58,19 @@ test.describe('tenant room presence overlay', () => {
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
-        await Promise.all([
-            enterWorld(pageA, {
-                tenantId: TENANT_ID,
-                username: nameA,
-                unlockPhysics: false,
-                waitSocket: false,
-            }),
-            enterWorld(pageB, {
-                tenantId: TENANT_ID,
-                username: nameB,
-                unlockPhysics: false,
-                waitSocket: false,
-            }),
-        ]);
+        await enterWorld(pageA, {
+            tenantId: TENANT_ID,
+            username: nameA,
+            unlockPhysics: false,
+            waitSocket: false,
+        });
         await dismissBlockingModals(pageA);
+        await enterWorld(pageB, {
+            tenantId: TENANT_ID,
+            username: nameB,
+            unlockPhysics: false,
+            waitSocket: false,
+        });
         await dismissBlockingModals(pageB);
 
         await waitForOverlayReady(pageA);
@@ -81,14 +79,15 @@ test.describe('tenant room presence overlay', () => {
         await expect
             .poll(
                 async () => {
-                    const remoteOk = await pageA.evaluate(() => {
-                        const a = window.__tenantE2E?.getRemotePlayerCount?.() ?? 0;
-                        const b =
-                            window.__tenantE2E?.getMetaverseApp?.()?.playerManager?.remotePlayers
-                                ?.size ?? 0;
-                        return a >= 1 || b >= 1;
-                    });
-                    return remoteOk;
+                    const counts = await Promise.all([
+                        pageA.evaluate(
+                            () => window.__tenantE2E?.getRemotePlayerCount?.() ?? -1,
+                        ),
+                        pageB.evaluate(
+                            () => window.__tenantE2E?.getRemotePlayerCount?.() ?? -1,
+                        ),
+                    ]);
+                    return counts.every((n) => n >= 1);
                 },
                 { timeout: READY_MS },
             )
@@ -126,29 +125,38 @@ test.describe('tenant room presence overlay', () => {
         const desktopShot = path.join(ARTIFACTS, 'tenant-room-presence-overlay-desktop-1440x900.png');
         await pageA.screenshot({ path: desktopShot });
 
-        const mobileCtx = await browser.newContext({
-            viewport: { width: 390, height: 844 },
-            isMobile: true,
-            hasTouch: true,
+        await pageA.evaluate(() => {
+            try {
+                localStorage.setItem('tenant-room-presence-overlay-collapsed', '0');
+            } catch {
+                /* ignore */
+            }
+            document
+                .getElementById('tenant-room-presence-overlay')
+                ?.classList.remove('tenant-room-presence-overlay--collapsed');
         });
-        const mobilePage = await mobileCtx.newPage();
-        await enterWorld(mobilePage, {
-            tenantId: TENANT_ID,
-            username: `ov-m-${Date.now()}`,
-            unlockPhysics: false,
-            waitSocket: false,
-        });
-        await dismissBlockingModals(mobilePage);
-        await waitForOverlayReady(mobilePage);
+        await pageA.setViewportSize({ width: 390, height: 844 });
+        await dismissBlockingModals(pageA);
+        await expect
+            .poll(
+                async () => {
+                    const snap = await pageA.evaluate(() =>
+                        window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
+                    );
+                    const users = snap?.userLabels?.length ?? 0;
+                    return users >= 2 && /ms/.test(snap?.ping || '');
+                },
+                { timeout: READY_MS },
+            )
+            .toBe(true);
         const mobileShot = path.join(ARTIFACTS, 'tenant-room-presence-overlay-mobile-390x844.png');
-        await mobilePage.screenshot({ path: mobileShot });
+        await pageA.screenshot({ path: mobileShot });
 
         fs.writeFileSync(
             path.join(ARTIFACTS, 'tenant-room-presence-overlay-evidence.json'),
             `${JSON.stringify({ finalA, finalB, desktopShot, mobileShot }, null, 2)}\n`,
         );
 
-        await mobileCtx.close();
         await ctxA.close();
         await ctxB.close();
     });

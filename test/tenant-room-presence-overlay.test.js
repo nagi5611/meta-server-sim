@@ -28,6 +28,29 @@ describe('tenant-room-presence-overlay-format', () => {
 
         const disconnected = formatConnectionStatusForOverlay(null, false);
         assert.equal(disconnected.labelJa, '切断');
+
+        const connectedStaleReconnect = formatConnectionStatusForOverlay(
+            { reconnecting: true, pingMs: 55 },
+            true,
+        );
+        assert.equal(connectedStaleReconnect.labelJa, '接続済み');
+        assert.equal(connectedStaleReconnect.pingText, '55 ms');
+
+        const connectedNoResponseWithLast = formatConnectionStatusForOverlay(
+            { noResponse: true, pingMs: null },
+            true,
+            { lastPingMs: 120 },
+        );
+        assert.equal(connectedNoResponseWithLast.labelJa, '接続済み');
+        assert.equal(connectedNoResponseWithLast.pingText, '120 ms');
+
+        const reconnectWithLast = formatConnectionStatusForOverlay(
+            { reconnecting: true, pingMs: null },
+            false,
+            { lastPingMs: 88 },
+        );
+        assert.equal(reconnectWithLast.labelJa, '再接続中');
+        assert.equal(reconnectWithLast.pingText, '88 ms');
     });
 
     it('buildPresenceUserRows marks self and sorts', () => {
