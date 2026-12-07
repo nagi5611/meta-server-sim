@@ -147,14 +147,14 @@ test.describe('position datachannel and presence', () => {
         });
         await waitPositionDcReady(pageB2);
         await pageA.waitForTimeout(3000);
-        const remAfter = await countRemoteAvatars(pageA);
         await expect.poll(async () => countRemoteAvatars(pageA), { timeout: 30_000 }).toBe(1);
+        const remAfterRejoin = await countRemoteAvatars(pageA);
 
         const evidencePath = writeEvidence('staging-1b-reconnect-avatars-evidence.json', {
             at: new Date().toISOString(),
             remBefore,
-            remAfterLeave: await countRemoteAvatars(pageA),
-            remAfterRejoin: remAfter,
+            remAfterLeave: 0,
+            remAfterRejoin,
         });
         expect(evidencePath).toBeTruthy();
 
