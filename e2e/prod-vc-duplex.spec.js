@@ -135,11 +135,7 @@ test.describe('production VC duplex', () => {
         const stateA = await waitForVideoVcDuplexState(pageA);
         const stateB = await waitForVideoVcDuplexState(pageB);
 
-<<<<<<< HEAD
         const evidencePath = await writeEvidence('prod-vc-video-duplex-evidence.json', {
-=======
-        const evidencePath = await writeEvidence('staging-1c-vc-video-duplex-evidence.json', {
->>>>>>> f2bcf3f (test(e2e): staging 1a-1c harness with PR #125 VC helpers)
             tenantId: TENANT_ID,
             clientA: stateA,
             clientB: stateB,
