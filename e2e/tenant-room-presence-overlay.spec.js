@@ -12,11 +12,7 @@ const READY_MS = Number(process.env.E2E_PRESENCE_OVERLAY_READY_MS || 300_000);
  * @param {import('@playwright/test').Page} page
  */
 async function waitForOverlayReady(page) {
-<<<<<<< HEAD
     await expect(page.locator('#tenant-room-presence-overlay')).toBeVisible({ timeout: READY_MS });
-=======
-    await expect(page.locator('#tenant-room-presence-overlay')).toBeVisible({ timeout: 60_000 });
->>>>>>> 6dfaa72 (test(e2e): harden room presence overlay spec entry flow)
     await expect
         .poll(
             async () => {
@@ -24,16 +20,10 @@ async function waitForOverlayReady(page) {
                     window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
                 );
                 if (!snap?.connection?.includes('接続')) return false;
-<<<<<<< HEAD
                 if (!/WebSocket \(TCP\)/.test(snap.positionTransport || '')) return false;
                 return /ms/.test(snap.ping || '');
             },
             { timeout: READY_MS },
-=======
-                return snap.ping !== '—' || snap.positionTransport?.length > 0;
-            },
-            { timeout: 180_000 },
->>>>>>> 6dfaa72 (test(e2e): harden room presence overlay spec entry flow)
         )
         .toBe(true);
 }
@@ -59,19 +49,13 @@ test.describe('tenant room presence overlay', () => {
             tenantId: TENANT_ID,
             username: nameA,
             unlockPhysics: false,
-<<<<<<< HEAD
             waitSocket: false,
-=======
->>>>>>> 6dfaa72 (test(e2e): harden room presence overlay spec entry flow)
         });
         await enterWorld(pageB, {
             tenantId: TENANT_ID,
             username: nameB,
             unlockPhysics: false,
-<<<<<<< HEAD
             waitSocket: false,
-=======
->>>>>>> 6dfaa72 (test(e2e): harden room presence overlay spec entry flow)
         });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
@@ -121,10 +105,7 @@ test.describe('tenant room presence overlay', () => {
             tenantId: TENANT_ID,
             username: `ov-m-${Date.now()}`,
             unlockPhysics: false,
-<<<<<<< HEAD
             waitSocket: false,
-=======
->>>>>>> 6dfaa72 (test(e2e): harden room presence overlay spec entry flow)
         });
         await dismissBlockingModals(mobilePage);
         await waitForOverlayReady(mobilePage);
