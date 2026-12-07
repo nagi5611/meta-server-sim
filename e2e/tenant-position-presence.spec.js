@@ -120,16 +120,18 @@ test.describe('position datachannel and presence', () => {
         const pageA = await ctxA.newPage();
         const pageB = await ctxB.newPage();
 
-        await enterWorld(pageA, {
-            tenantId: TENANT_ID,
-            username: `rc-a-${Date.now()}`,
-            unlockPhysics: false,
-        });
-        await enterWorld(pageB, {
-            tenantId: TENANT_ID,
-            username: `rc-b-${Date.now()}`,
-            unlockPhysics: false,
-        });
+        await Promise.all([
+            enterWorld(pageA, {
+                tenantId: TENANT_ID,
+                username: `rc-a-${Date.now()}`,
+                unlockPhysics: false,
+            }),
+            enterWorld(pageB, {
+                tenantId: TENANT_ID,
+                username: `rc-b-${Date.now()}`,
+                unlockPhysics: false,
+            }),
+        ]);
         await waitPositionDcReady(pageA);
         await waitPositionDcReady(pageB);
 
