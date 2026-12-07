@@ -185,6 +185,46 @@ export async function waitForSocketConnected(page, timeoutMs) {
     const socketReadyMs = Number(
         timeoutMs ?? process.env.E2E_SOCKET_READY_MS ?? 120_000,
     );
+    await expect
+        .poll(async () => page.evaluate(() => Boolean(window.__tenantE2E?.getSocket?.())), {
+            timeout: socketReadyMs,
+        })
+        .toBe(true);
+
+    await page.evaluate(async (waitMs) => {
+        const sock = window.__tenantE2E?.getSocket?.();
+        if (!sock) throw new Error('waitForSocketConnected: socket missing');
+        if (sock.connected) return;
+        await new Promise((resolve, reject) => {
+            const deadline = Date.now() + waitMs;
+            const cleanup = () => {
+                clearInterval(tick);
+                sock.off('connect', onConnect);
+                sock.off('connect_error', onErr);
+            };
+            const onConnect = () => {
+                cleanup();
+                resolve();
+            };
+            const onErr = (err) => {
+                cleanup();
+                reject(err instanceof Error ? err : new Error(String(err)));
+            };
+            const tick = setInterval(() => {
+                if (sock.connected) {
+                    cleanup();
+                    resolve();
+                    return;
+                }
+                if (Date.now() > deadline) {
+                    cleanup();
+                    reject(new Error('socket connect timeout'));
+                }
+            }, 300);
+            sock.on('connect', onConnect);
+            sock.on('connect_error', onErr);
+        });
+    }, socketReadyMs);
     let stableTicks = 0;
     await expect
         .poll(
