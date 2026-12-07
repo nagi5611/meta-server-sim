@@ -27,6 +27,17 @@ test('mobile overlay screenshot', async ({ browser }) => {
     await dismissBlockingModals(page);
     await expect(page.locator('#tenant-room-presence-overlay')).toBeVisible({ timeout: READY_MS });
     await waitForSocketConnected(page);
+    await expect
+        .poll(
+            async () => {
+                const snap = await page.evaluate(() =>
+                    window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
+                );
+                return snap?.connection === '接続済み' && /ms/.test(snap?.ping || '');
+            },
+            { timeout: READY_MS },
+        )
+        .toBe(true);
     const shot = path.join(ARTIFACTS, 'tenant-room-presence-overlay-mobile-390x844.png');
     await page.screenshot({ path: shot });
     await ctx.close();

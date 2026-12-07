@@ -28,6 +28,8 @@ export class TenantRoomPresenceOverlay {
         this._vcSummary = null;
         this._vcPollAt = 0;
         this._vcPollInFlight = false;
+        /** @type {number | null} */
+        this._lastPingMs = null;
         this._ensureDom();
         this._restoreCollapsed();
     }
@@ -48,7 +50,7 @@ export class TenantRoomPresenceOverlay {
 
         root.innerHTML = `
             <button type="button" class="tenant-room-presence-header" id="tenant-room-presence-toggle" aria-expanded="true">
-                <span class="tenant-room-presence-title">在室</span>
+                <span class="tenant-room-presence-title">在室<span class="tenant-room-presence-count" id="tenant-room-presence-count" data-testid="tenant-room-presence-count"></span></span>
                 <span class="tenant-room-presence-chevron" aria-hidden="true">▾</span>
             </button>
             <div class="tenant-room-presence-body" id="tenant-room-presence-body">
@@ -157,13 +159,29 @@ export class TenantRoomPresenceOverlay {
             typeof networkManager.getPingStatus === 'function'
                 ? networkManager.getPingStatus()
                 : null;
-        const conn = formatConnectionStatusForOverlay(pingStatus, socketConnected);
+        const rawPingMs =
+            typeof networkManager.pingMs === 'number' && Number.isFinite(networkManager.pingMs)
+                ? networkManager.pingMs
+                : null;
+        if (typeof pingStatus?.pingMs === 'number' && Number.isFinite(pingStatus.pingMs)) {
+            this._lastPingMs = pingStatus.pingMs;
+        } else if (rawPingMs != null) {
+            this._lastPingMs = rawPingMs;
+        }
+        const conn = formatConnectionStatusForOverlay(pingStatus, socketConnected, {
+            lastPingMs: this._lastPingMs,
+        });
 
         const myId = networkManager.myPlayerId ?? null;
         const players = networkManager.lastPlayersSnapshot || [];
         const rows = buildPresenceUserRows(players, myId);
 
         const usersEl = document.getElementById('tenant-room-presence-users');
+        const countEl = document.getElementById('tenant-room-presence-count');
+        if (countEl) {
+            countEl.textContent = rows.length > 0 ? ` (${rows.length})` : '';
+        }
+
         if (usersEl) {
             if (rows.length === 0) {
                 usersEl.innerHTML = '<li class="tenant-room-presence-empty">—</li>';
