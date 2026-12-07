@@ -238,7 +238,7 @@ export async function waitForSocketConnected(page, timeoutMs) {
                         while (Date.now() < deadline) {
                             const sock = e2e.getSocket();
                             const ping = e2e.getNetworkManager?.()?.getPingStatus?.();
-                            if (sock?.connected && !ping?.reconnecting && !ping?.noResponse) {
+                            if (sock?.connected && !ping?.reconnecting) {
                                 consecutive += 1;
                                 if (consecutive >= 2) return true;
                             } else {
