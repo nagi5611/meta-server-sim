@@ -108,7 +108,14 @@ export default class TenantNetworkManager extends NetworkManager {
     }
 
     async _ensurePositionDataChannel() {
-        if (!this.socket?.connected || this.positionDataChannel?.isReady) return;
+        if (!this.socket) return;
+        if (this.positionDataChannel?.isReady) return;
+        if (!this.socket.connected) {
+            this.socket.once('connect', () => {
+                void this._ensurePositionDataChannel();
+            });
+            return;
+        }
         if (!this.positionDataChannel) {
             this.positionDataChannel = new TenantPositionDataChannel(
                 this.socket,
