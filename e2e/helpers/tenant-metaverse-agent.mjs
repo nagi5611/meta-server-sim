@@ -60,6 +60,311 @@ export async function loginAsAdmin(page, request, displayName = ADMIN_USER) {
  * 操作方式・モーダルなどブロッキング UI を閉じる
  * @param {import('@playwright/test').Page} page
  */
+/**
+ * #menu-bar 内ボタンを DOM click（canvas の pointer 奪取を避ける）
+ * @param {import('@playwright/test').Page} page
+ * @param {string} buttonId
+ */
+export async function clickTenantMenuButton(page, buttonId) {
+    await page.evaluate((id) => {
+        const el = document.getElementById(id);
+        if (!el) {
+            throw new Error(`clickTenantMenuButton: missing #${id}`);
+        }
+        el.click();
+    }, buttonId);
+}
+
+/**
+ * VoiceChatManager API でスピーカー ON（UI 既定は unmute のため click すると逆に OFF になる）
+ * @param {import('@playwright/test').Page} page
+ */
+export async function enableVoiceSpeaker(page) {
+    await waitForSocketConnected(page);
+    await page.evaluate(async () => {
+        const vcm = window.__tenantE2E?.getVoiceChatManager?.();
+        if (!vcm?.setSpeakerEnabled) {
+            throw new Error('enableVoiceSpeaker: VoiceChatManager unavailable');
+        }
+        await vcm.setSpeakerEnabled(true);
+    });
+}
+
+/**
+ * VoiceChatManager API でマイク ON（送信 transport + producer）
+ * @param {import('@playwright/test').Page} page
+ */
+export async function enableVoiceMic(page) {
+    await waitForSocketConnected(page);
+    await page.evaluate(async () => {
+        const vcm = window.__tenantE2E?.getVoiceChatManager?.();
+        if (!vcm?.setMicEnabled) {
+            throw new Error('enableVoiceMic: VoiceChatManager unavailable');
+        }
+        await vcm.setMicEnabled(true);
+    });
+}
+
+/**
+ * スピーカー・マイクを順に有効化（受信を先に立ててから送信）
+ * @param {import('@playwright/test').Page} page
+ */
+export async function joinVoiceAndUnmute(page) {
+    await enableVoiceSpeaker(page);
+    await enableVoiceMic(page);
+}
+
+/**
+ * send / recv transport が存在し failed でないまで待つ
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVoiceRecvTransport(page, timeoutMs = 90_000) {
+    await expect
+        .poll(
+            async () => {
+                const snap = await readVoiceVcDuplexSnapshot(page);
+                if (snap?.error) return false;
+                if (snap.recv === 'failed') return false;
+                return Boolean(snap.speakerEnabled && snap.recv);
+            },
+            { timeout: timeoutMs, intervals: [500, 1000, 2000] },
+        )
+        .toBe(true);
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVoiceSendTransport(page, timeoutMs = 90_000) {
+    await expect
+        .poll(
+            async () => {
+                const snap = await readVoiceVcDuplexSnapshot(page);
+                if (snap?.error) return false;
+                if (snap.send === 'failed') return false;
+                return Boolean(snap.micEnabled && snap.send);
+            },
+            { timeout: timeoutMs, intervals: [500, 1000, 2000] },
+        )
+        .toBe(true);
+}
+
+/** @deprecated use waitForVoiceRecvTransport */
+export async function waitForVoiceTransports(page, timeoutMs = 90_000) {
+    return waitForVoiceRecvTransport(page, timeoutMs);
+}
+
+/**
+ * mediasoup 音声 VC がルーム参加済みになるまで待つ
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVoiceRoomJoined(page, timeoutMs = 90_000) {
+    await expect
+        .poll(
+            async () =>
+                page.evaluate(() => Boolean(window.__tenantE2E?.getVoiceChatManager?.()?.isJoined)),
+            { timeout: timeoutMs },
+        )
+        .toBe(true);
+}
+
+/**
+ * 2 ピア音声 VC の duplex 状態（transport / producer / consumer）を待って取得
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function readVoiceVcDuplexSnapshot(page) {
+    return page.evaluate(() => {
+        const vcm = window.__tenantE2E?.getVoiceChatManager?.();
+        if (!vcm) return { error: 'no voice manager' };
+        const audioProducerCount = vcm.audioProducer && !vcm.audioProducer.closed ? 1 : 0;
+        return {
+            joined: Boolean(vcm.isJoined),
+            speakerEnabled: Boolean(vcm.isSpeakerEnabled),
+            micEnabled: Boolean(vcm.isMicEnabled),
+            producers: audioProducerCount || (vcm.producers?.size ?? 0),
+            consumers: vcm.consumers?.size ?? 0,
+            send: vcm.sendTransport?.connectionState ?? null,
+            recv: vcm.recvTransport?.connectionState ?? null,
+            audioProducerId: vcm.audioProducer?.id ?? null,
+        };
+    });
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function waitForVoiceVcDuplexState(page, waitMs = 120_000) {
+    /** @type {Awaited<ReturnType<typeof readVoiceVcDuplexSnapshot>> | null} */
+    let latest = null;
+    const transportOk = (state) =>
+        state === 'connected' || state === 'completed' || state === 'connecting';
+
+    try {
+        await expect
+            .poll(
+                async () => {
+                    latest = await readVoiceVcDuplexSnapshot(page);
+                    if (latest?.error) return false;
+                    if (latest.send === 'failed' || latest.recv === 'failed') return false;
+                    if (!latest.joined || latest.producers < 1 || latest.consumers < 1) {
+                        return false;
+                    }
+                    const sendOk = !latest.send || transportOk(latest.send);
+                    const recvOk = !latest.recv || transportOk(latest.recv);
+                    return sendOk && recvOk;
+                },
+                { timeout: waitMs, intervals: [500, 1000, 2000] },
+            )
+            .toBe(true);
+    } catch {
+        const snap = await readVoiceVcDuplexSnapshot(page);
+        return { ...snap, error: snap.error ?? 'timeout' };
+    }
+
+    return latest ?? (await readVoiceVcDuplexSnapshot(page));
+}
+
+/**
+ * ビデオ VC duplex 状態を待って取得
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function readVideoVcDuplexSnapshot(page) {
+    return page.evaluate(() => {
+        const vcm = window.__tenantE2E?.getVideoChatManager?.();
+        if (!vcm) return { error: 'no video manager' };
+        const consumers = vcm.consumers?.size ?? 0;
+        const videoConsumers = [...(vcm.consumers?.values?.() ?? [])].filter(
+            (entry) => entry?.videoEl || entry?.consumer?.kind === 'video',
+        ).length;
+        return {
+            joined: Boolean(vcm.isJoined),
+            producers: vcm.producers?.size ?? 0,
+            consumers,
+            videoConsumers,
+            send: vcm.sendTransport?.connectionState ?? null,
+            recv: vcm.recvTransport?.connectionState ?? null,
+        };
+    });
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVideoRoomJoined(page, timeoutMs = 90_000) {
+    await expect
+        .poll(
+            async () =>
+                page.evaluate(() =>
+                    Boolean(window.__tenantE2E?.getVideoChatManager?.()?.isJoined),
+                ),
+            { timeout: timeoutMs },
+        )
+        .toBe(true);
+}
+
+/**
+ * ビデオ VC の受信 transport と既存 producer の consume
+ * @param {import('@playwright/test').Page} page
+ */
+export async function enableVideoRecv(page) {
+    await waitForSocketConnected(page);
+    await page.evaluate(async () => {
+        const vcm = window.__tenantE2E?.getVideoChatManager?.();
+        if (!vcm?.createRecvTransport) {
+            throw new Error('enableVideoRecv: VideoChatManager unavailable');
+        }
+        if (!vcm.recvTransport) {
+            await vcm.createRecvTransport();
+        }
+        const res = await vcm.emitAsync('video-vc-set-recv', { enabled: true });
+        if (res?.error) {
+            throw new Error(String(res.error));
+        }
+        const existing = res?.existingProducers ?? [];
+        for (const { producerId, peerId, kind } of existing) {
+            await vcm.consume(producerId, peerId, kind);
+        }
+    });
+}
+
+/**
+ * カメラ送信開始（fake media は Playwright launch オプション前提）
+ * @param {import('@playwright/test').Page} page
+ */
+export async function startVideoCameraE2E(page) {
+    await waitForSocketConnected(page);
+    await page.evaluate(async () => {
+        const vcm = window.__tenantE2E?.getVideoChatManager?.();
+        if (!vcm?.startCamera) {
+            throw new Error('startVideoCameraE2E: VideoChatManager unavailable');
+        }
+        await vcm.startCamera({ width: 640, height: 360, includeAudio: false });
+        if ((vcm.producers?.size ?? 0) < 1) {
+            throw new Error('startVideoCameraE2E: no producers after startCamera');
+        }
+    });
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVideoSendTransport(page, timeoutMs = 120_000) {
+    await expect
+        .poll(
+            async () => {
+                const snap = await readVideoVcDuplexSnapshot(page);
+                if (snap?.error) return false;
+                if (snap.send === 'failed') return false;
+                return (snap.producers ?? 0) > 0 && Boolean(snap.send);
+            },
+            { timeout: timeoutMs, intervals: [500, 1000, 2000] },
+        )
+        .toBe(true);
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function waitForVideoVcDuplexState(page, waitMs = 120_000) {
+    /** @type {Awaited<ReturnType<typeof readVideoVcDuplexSnapshot>> | null} */
+    let latest = null;
+    const transportOk = (state) =>
+        state === 'connected' || state === 'completed' || state === 'connecting';
+
+    try {
+        await expect
+            .poll(
+                async () => {
+                    latest = await readVideoVcDuplexSnapshot(page);
+                    if (latest?.error) return false;
+                    if (latest.send === 'failed' || latest.recv === 'failed') return false;
+                    if (!latest.joined || latest.producers < 1 || latest.videoConsumers < 1) {
+                        return false;
+                    }
+                    const sendOk = !latest.send || transportOk(latest.send);
+                    const recvOk = !latest.recv || transportOk(latest.recv);
+                    return sendOk && recvOk;
+                },
+                { timeout: waitMs, intervals: [500, 1000, 2000] },
+            )
+            .toBe(true);
+    } catch {
+        const snap = await readVideoVcDuplexSnapshot(page);
+        return { ...snap, error: snap.error ?? 'timeout' };
+    }
+
+    return latest ?? (await readVideoVcDuplexSnapshot(page));
+}
+
 export async function dismissBlockingModals(page) {
     const keyboardBtn = page.locator('#control-scheme-keyboard-btn');
     if (await keyboardBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
@@ -138,15 +443,18 @@ export async function unlockGameplayPhysics(page) {
     await page.waitForTimeout(80);
     await dispatchKeyCode(page, 'KeyW', 'up');
 
+    const physicsTimeoutMs =
+        Number.parseInt(process.env.E2E_PHYSICS_UNLOCK_TIMEOUT_MS || '', 10) || 10_000;
+
     await expect
         .poll(
             async () =>
                 page.evaluate(() => {
                     const e2e = window.__tenantE2E;
-                    if (e2e?.isPhysicsSuspended) return !e2e.isPhysicsSuspended();
-                    return true;
+                    if (typeof e2e?.isPhysicsSuspended !== 'function') return true;
+                    return !e2e.isPhysicsSuspended();
                 }),
-            { timeout: 10_000 },
+            { timeout: physicsTimeoutMs },
         )
         .toBe(true);
 }
