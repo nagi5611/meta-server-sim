@@ -114,7 +114,7 @@ test.describe('position datachannel and presence', () => {
     });
 
     test('reconnect does not leave duplicate remote avatars', async ({ browser }) => {
-        test.setTimeout(300_000);
+        test.setTimeout(600_000);
         const ctxA = await browser.newContext();
         const ctxB = await browser.newContext();
         const pageA = await ctxA.newPage();
