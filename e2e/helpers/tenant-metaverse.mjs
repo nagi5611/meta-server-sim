@@ -185,74 +185,18 @@ export async function waitForSocketConnected(page, timeoutMs = 180_000) {
         })
         .toBe(true);
 
-    await page.evaluate(async (waitMs) => {
-        const sock = window.__tenantE2E?.getSocket?.();
-        if (!sock) throw new Error('waitForSocketConnected: socket missing');
-        if (sock.connected) return;
-        await new Promise((resolve, reject) => {
-            const deadline = Date.now() + waitMs;
-            const cleanup = () => {
-                clearInterval(tick);
-                sock.off('connect', onConnect);
-                sock.off('connect_error', onErr);
-            };
-            const onConnect = () => {
-                cleanup();
-                resolve();
-            };
-            const onErr = (err) => {
-                cleanup();
-                reject(err instanceof Error ? err : new Error(String(err)));
-            };
-            const tick = setInterval(() => {
-                if (sock.connected) {
-                    cleanup();
-                    resolve();
-                    return;
-                }
-                if (Date.now() > deadline) {
-                    cleanup();
-                    reject(new Error('socket connect timeout'));
-                }
-            }, 300);
-            sock.on('connect', onConnect);
-            sock.on('connect_error', onErr);
-        });
-    }, timeoutMs);
-
-    await expect
-        .poll(
-            async () => {
-                try {
-                    return await page.evaluate(async () => {
-                        const e2e = window.__tenantE2E;
-                        if (!e2e?.getSocket) return false;
-                        const deadline = Date.now() + 4000;
-                        let consecutive = 0;
-                        while (Date.now() < deadline) {
-                            const sock = e2e.getSocket();
-                            const ping = e2e.getNetworkManager?.()?.getPingStatus?.();
-                            if (sock?.connected && !ping?.reconnecting) {
-                                consecutive += 1;
-                                if (consecutive >= 2) return true;
-                            } else {
-                                consecutive = 0;
-                            }
-                            await new Promise((resolve) => setTimeout(resolve, 350));
-                        }
-                        return false;
-                    });
-                } catch (err) {
-                    const msg = err instanceof Error ? err.message : String(err);
-                    if (msg.includes('Execution context was destroyed')) {
-                        return false;
-                    }
-                    throw err;
-                }
-            },
-            { timeout: timeoutMs },
-        )
-        .toBe(true);
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const sock = window.__tenantE2E?.getSocket?.();
+          if (!sock?.connected) return false;
+          const ping = window.__tenantE2E?.getNetworkManager?.()?.getPingStatus?.();
+          return !ping?.reconnecting;
+        }),
+      { timeout: timeoutMs },
+    )
+    .toBe(true);
 }
 
 /**
