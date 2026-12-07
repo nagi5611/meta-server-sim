@@ -47,8 +47,16 @@ test.describe('local VC with WebRtcServer', () => {
         await installTenantE2EHarness(pageA);
         await installTenantE2EHarness(pageB);
 
-        await enterWorld(pageA, { tenantId: TENANT_ID, username: `vc-a-${Date.now()}` });
-        await enterWorld(pageB, { tenantId: TENANT_ID, username: `vc-b-${Date.now()}` });
+        await enterWorld(pageA, {
+            tenantId: TENANT_ID,
+            username: `vc-a-${Date.now()}`,
+            unlockPhysics: false,
+        });
+        await enterWorld(pageB, {
+            tenantId: TENANT_ID,
+            username: `vc-b-${Date.now()}`,
+            unlockPhysics: false,
+        });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
 
