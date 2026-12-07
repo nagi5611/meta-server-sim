@@ -39,5 +39,19 @@ export default defineConfig({
             name: 'staging-admin-draft-mutation',
             testMatch: /tenant-world-edit-draft-mutation\.spec\.js/,
         },
+        {
+            name: 'staging-vc-reconnect',
+            testMatch: /tenant-vc-reconnect\.spec\.js/,
+            use: {
+                permissions: ['microphone', 'camera'],
+                launchOptions: {
+                    args: [
+                        '--use-fake-ui-for-media-stream',
+                        '--use-fake-device-for-media-stream',
+                        '--no-sandbox',
+                    ],
+                },
+            },
+        },
     ],
 });

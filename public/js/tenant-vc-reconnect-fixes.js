@@ -48,6 +48,7 @@ export function patchVoiceChatManager(VoiceChatManager) {
 
     const proto = VoiceChatManager.prototype;
     const originalCreateRecv = proto.createRecvTransport;
+    const originalCreateSend = proto.createSendTransport;
     const originalChangeRoom = proto.changeRoom;
 
     proto.prepareForSocketReconnect = function prepareForSocketReconnect() {
@@ -68,18 +69,35 @@ export function patchVoiceChatManager(VoiceChatManager) {
         this.isMicEnabled = false;
     };
 
+    async function rejoinCurrentVcRoomIfNeeded(manager) {
+        if (!manager.currentRoomId) return;
+        const rejoin = await manager.emitAsync('vc-join', { roomId: manager.currentRoomId });
+        if (rejoin?.error) {
+            throw new Error(rejoin.error);
+        }
+    }
+
     proto.createRecvTransport = async function createRecvTransportWithRetry() {
         try {
             return await originalCreateRecv.call(this);
         } catch (err) {
-            if (!isPeerNotFoundError(err) || !this.currentRoomId) {
+            if (!isPeerNotFoundError(err)) {
                 throw err;
             }
-            const rejoin = await this.emitAsync('vc-join', { roomId: this.currentRoomId });
-            if (rejoin?.error) {
-                throw new Error(rejoin.error);
-            }
+            await rejoinCurrentVcRoomIfNeeded(this);
             return originalCreateRecv.call(this);
+        }
+    };
+
+    proto.createSendTransport = async function createSendTransportWithRetry() {
+        try {
+            return await originalCreateSend.call(this);
+        } catch (err) {
+            if (!isPeerNotFoundError(err)) {
+                throw err;
+            }
+            await rejoinCurrentVcRoomIfNeeded(this);
+            return originalCreateSend.call(this);
         }
     };
 
