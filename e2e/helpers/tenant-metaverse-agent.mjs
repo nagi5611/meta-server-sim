@@ -60,6 +60,131 @@ export async function loginAsAdmin(page, request, displayName = ADMIN_USER) {
  * 操作方式・モーダルなどブロッキング UI を閉じる
  * @param {import('@playwright/test').Page} page
  */
+/**
+ * #menu-bar 内ボタンを DOM click（canvas の pointer 奪取を避ける）
+ * @param {import('@playwright/test').Page} page
+ * @param {string} buttonId
+ */
+export async function clickTenantMenuButton(page, buttonId) {
+    await page.evaluate((id) => {
+        const el = document.getElementById(id);
+        if (!el) {
+            throw new Error(`clickTenantMenuButton: missing #${id}`);
+        }
+        el.click();
+    }, buttonId);
+}
+
+/**
+ * 音声 VC のメニュー（スピーカー・マイク）を操作して送受信を有効化
+ * @param {import('@playwright/test').Page} page
+ */
+export async function joinVoiceAndUnmute(page) {
+    await clickTenantMenuButton(page, 'speaker-btn');
+    await clickTenantMenuButton(page, 'mic-btn');
+}
+
+/**
+ * mediasoup 音声 VC がルーム参加済みになるまで待つ
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [timeoutMs]
+ */
+export async function waitForVoiceRoomJoined(page, timeoutMs = 90_000) {
+    await expect
+        .poll(
+            async () =>
+                page.evaluate(() => Boolean(window.__tenantE2E?.getVoiceChatManager?.()?.isJoined)),
+            { timeout: timeoutMs },
+        )
+        .toBe(true);
+}
+
+/**
+ * 2 ピア音声 VC の duplex 状態（transport / producer / consumer）を待って取得
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function waitForVoiceVcDuplexState(page, waitMs = 90_000) {
+    return page.evaluate(async (timeout) => {
+        const transportOk = (state) =>
+            !state || state === 'connected' || state === 'completed' || state === 'connecting';
+
+        const vcm = window.__tenantE2E?.getVoiceChatManager?.();
+        if (!vcm) return { error: 'no voice manager' };
+
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            const send = vcm.sendTransport?.connectionState ?? null;
+            const recv = vcm.recvTransport?.connectionState ?? null;
+            const producers = vcm.producers?.size ?? 0;
+            const consumers = vcm.consumers?.size ?? 0;
+            const joined = Boolean(vcm.isJoined);
+            if (
+                joined &&
+                producers > 0 &&
+                consumers > 0 &&
+                transportOk(send) &&
+                transportOk(recv)
+            ) {
+                return { joined, producers, consumers, send, recv };
+            }
+            await new Promise((r) => setTimeout(r, 500));
+        }
+        return {
+            joined: Boolean(vcm.isJoined),
+            producers: vcm.producers?.size ?? 0,
+            consumers: vcm.consumers?.size ?? 0,
+            send: vcm.sendTransport?.connectionState ?? null,
+            recv: vcm.recvTransport?.connectionState ?? null,
+            error: 'timeout',
+        };
+    }, waitMs);
+}
+
+/**
+ * ビデオ VC duplex 状態を待って取得
+ * @param {import('@playwright/test').Page} page
+ * @param {number} [waitMs]
+ */
+export async function waitForVideoVcDuplexState(page, waitMs = 90_000) {
+    return page.evaluate(async (timeout) => {
+        const transportOk = (state) =>
+            !state || state === 'connected' || state === 'completed' || state === 'connecting';
+
+        const vcm = window.__tenantE2E?.getVideoChatManager?.();
+        if (!vcm) return { error: 'no video manager' };
+
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            const send = vcm.sendTransport?.connectionState ?? null;
+            const recv = vcm.recvTransport?.connectionState ?? null;
+            const producers = vcm.producers?.size ?? 0;
+            const consumers = vcm.consumers?.size ?? 0;
+            const videoConsumers = vcm.videoConsumers?.size ?? consumers;
+            const joined = Boolean(vcm.isJoined);
+            if (
+                joined &&
+                (producers > 0 || videoConsumers > 0) &&
+                consumers + videoConsumers > 0 &&
+                transportOk(send) &&
+                transportOk(recv)
+            ) {
+                return { joined, producers, consumers, videoConsumers, send, recv };
+            }
+            await new Promise((r) => setTimeout(r, 500));
+        }
+        return {
+            joined: Boolean(vcm.isJoined),
+            producers: vcm.producers?.size ?? 0,
+            consumers: vcm.consumers?.size ?? 0,
+            videoConsumers: vcm.videoConsumers?.size ?? 0,
+            send: vcm.sendTransport?.connectionState ?? null,
+            recv: vcm.recvTransport?.connectionState ?? null,
+            error: 'timeout',
+        };
+    }, waitMs);
+}
+
 export async function dismissBlockingModals(page) {
     const keyboardBtn = page.locator('#control-scheme-keyboard-btn');
     if (await keyboardBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
@@ -138,15 +263,18 @@ export async function unlockGameplayPhysics(page) {
     await page.waitForTimeout(80);
     await dispatchKeyCode(page, 'KeyW', 'up');
 
+    const physicsTimeoutMs =
+        Number.parseInt(process.env.E2E_PHYSICS_UNLOCK_TIMEOUT_MS || '', 10) || 10_000;
+
     await expect
         .poll(
             async () =>
                 page.evaluate(() => {
                     const e2e = window.__tenantE2E;
-                    if (e2e?.isPhysicsSuspended) return !e2e.isPhysicsSuspended();
-                    return true;
+                    if (typeof e2e?.isPhysicsSuspended !== 'function') return true;
+                    return !e2e.isPhysicsSuspended();
                 }),
-            { timeout: 10_000 },
+            { timeout: physicsTimeoutMs },
         )
         .toBe(true);
 }
