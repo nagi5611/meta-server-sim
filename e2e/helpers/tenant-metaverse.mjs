@@ -220,30 +220,31 @@ export async function waitForSocketConnected(page, timeoutMs = 180_000) {
         });
     }, timeoutMs);
 
-    let stableTicks = 0;
     await expect
         .poll(
             async () => {
                 try {
-                    const ready = await page.evaluate(() => {
+                    return await page.evaluate(async () => {
                         const e2e = window.__tenantE2E;
                         if (!e2e?.getSocket) return false;
-                        const sock = e2e.getSocket();
-                        if (!sock?.connected) return false;
-                        const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
-                        if (ping?.reconnecting) return false;
-                        return true;
-                    });
-                    if (!ready) {
-                        stableTicks = 0;
+                        const deadline = Date.now() + 4000;
+                        let consecutive = 0;
+                        while (Date.now() < deadline) {
+                            const sock = e2e.getSocket();
+                            const ping = e2e.getNetworkManager?.()?.getPingStatus?.();
+                            if (sock?.connected && !ping?.reconnecting && !ping?.noResponse) {
+                                consecutive += 1;
+                                if (consecutive >= 2) return true;
+                            } else {
+                                consecutive = 0;
+                            }
+                            await new Promise((resolve) => setTimeout(resolve, 350));
+                        }
                         return false;
-                    }
-                    stableTicks += 1;
-                    return stableTicks >= 2;
+                    });
                 } catch (err) {
                     const msg = err instanceof Error ? err.message : String(err);
                     if (msg.includes('Execution context was destroyed')) {
-                        stableTicks = 0;
                         return false;
                     }
                     throw err;
