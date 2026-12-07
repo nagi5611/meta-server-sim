@@ -60,6 +60,8 @@ import { registerTenantAssetCacheServiceWorker } from './tenant-service-worker-r
 import { navigateToLobbyAfterLogout } from './tenant-lobby-exit.js';
 import { collectTeleporterDestinationUrls } from '../../lib/tenant-external-teleporter.js';
 import { installTenantSkyboxTimeOfDay } from './tenant-skybox-time-of-day.js';
+import '../css/tenant-room-presence-overlay.css';
+import { TenantRoomPresenceOverlay } from './tenant-room-presence-overlay.js';
 
 const DEFAULT_ROOM = 'lobby';
 
@@ -161,6 +163,8 @@ class TenantMetaverseApp {
         this.chartFeaturesEnabled = false;
         this.menuManager = null;
         this.voiceChatManager = null;
+        /** @type {TenantRoomPresenceOverlay | null} */
+        this.roomPresenceOverlay = null;
         this.videoChatManager = null;
         this.chatManager = null;
         this.captionManager = null;
@@ -579,6 +583,10 @@ class TenantMetaverseApp {
         this.networkManager.startSendingUpdates(this.characterController);
 
         this.voiceChatManager = new VoiceChatManager(this.networkManager.socket);
+        this.roomPresenceOverlay = new TenantRoomPresenceOverlay(() => ({
+            networkManager: this.networkManager,
+            voiceChatManager: this.voiceChatManager,
+        }));
         this.videoChatManager = new VideoChatManager(this.networkManager.socket);
         wireTenantVcReconnectHandlers(this);
         await this._joinVoiceAndVideoIfReady();
@@ -778,6 +786,8 @@ class TenantMetaverseApp {
                     (this.chatManager?.getMessagesSnapshot?.() ?? [])
                         .filter((m) => m.isSystem)
                         .map((m) => m.text),
+                getRoomPresenceOverlaySnapshot: () =>
+                    this.roomPresenceOverlay?.getOverlaySnapshot?.() ?? null,
                 getCurrentWorldId: () => this.worldManager?.getCurrentWorldId?.() ?? null,
                 fdsSmokeHasEntries: () => Boolean(this.fdsSmokeManager?.hasEntries()),
                 countMeshesNamed: (name) => {
@@ -1335,6 +1345,8 @@ class TenantMetaverseApp {
             this.uiManager.updateInfoPanel(world?.name || '-', position, playerCount, players);
             this.uiManager.updatePingDisplay(pingStatus);
         }
+
+        this.roomPresenceOverlay?.update();
 
         if (this.fdsSmokeManager?.hasEntries()) {
             this.fdsSmokeManager.prepareRender(

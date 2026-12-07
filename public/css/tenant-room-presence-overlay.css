@@ -1,0 +1,111 @@
+/* public/css/tenant-room-presence-overlay.css — 左上在室・接続 HUD */
+
+.tenant-room-presence-overlay {
+    position: fixed;
+    top: calc(var(--tenant-presence-top-offset, 8px) + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    z-index: 1090;
+    max-width: min(240px, 72vw);
+    font-size: 11px;
+    line-height: 1.35;
+    color: #f1f5f9;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 8px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    pointer-events: auto;
+}
+
+.tenant-room-presence-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+}
+
+.tenant-room-presence-header:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.tenant-room-presence-chevron {
+    font-size: 10px;
+    opacity: 0.85;
+    transition: transform 0.15s ease;
+}
+
+.tenant-room-presence-overlay--collapsed .tenant-room-presence-chevron {
+    transform: rotate(-90deg);
+}
+
+.tenant-room-presence-body {
+    padding: 0 8px 8px;
+}
+
+.tenant-room-presence-overlay--collapsed .tenant-room-presence-body {
+    display: none;
+}
+
+.tenant-room-presence-users {
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 0;
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+.tenant-room-presence-users li {
+    padding: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tenant-room-presence-empty {
+    opacity: 0.65;
+}
+
+.tenant-room-presence-meta {
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.tenant-room-presence-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tenant-room-presence-k {
+    color: rgba(203, 213, 225, 0.85);
+    flex: none;
+}
+
+.tenant-room-presence-row span:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+    .tenant-room-presence-overlay {
+        max-width: min(200px, 64vw);
+        font-size: 10px;
+    }
+
+    .tenant-room-presence-users {
+        max-height: 88px;
+    }
+}
