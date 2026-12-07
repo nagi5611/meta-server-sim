@@ -1,8 +1,28 @@
 // e2e/tenant-presence-chat-two-clients.spec.js — 2 クライアントの presence / 参加通知
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { enterWorld } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
+const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
+
+/**
+ * @param {string} text
+ * @param {string} displayName
+ */
+function systemMessageIndicatesJoin(text, displayName) {
+    if (!text.includes(displayName)) return false;
+    return /\bjoined\b|参加/i.test(text);
+}
+
+/**
+ * @param {string} text
+ * @param {string} displayName
+ */
+function systemMessageIndicatesLeave(text, displayName) {
+    if (!text.includes(displayName)) return false;
+    return /\bleft\b|退出/i.test(text);
+}
 
 /**
  * @param {import('@playwright/test').Page} page
@@ -21,7 +41,7 @@ async function readPresenceDebug(page) {
 
 test.describe('tenant presence and chat notices (two clients)', () => {
     test('B sees A avatar; A gets join and leave chat notices', async ({ browser }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(900_000);
 
         const stamp = Date.now();
         const nameA = `PresenceA-${stamp}`;
@@ -65,14 +85,14 @@ test.describe('tenant presence and chat notices (two clients)', () => {
             await expect
                 .poll(async () => {
                     const dbg = await readPresenceDebug(pageA);
-                    return dbg.systemMessages.some(
-                        (text) => text.includes(nameB) && text.includes('参加'),
+                    return dbg.systemMessages.some((text) =>
+                        systemMessageIndicatesJoin(text, nameB),
                     );
                 }, { timeout: 120_000 })
                 .toBe(true);
 
             await pageB.screenshot({
-                path: '/opt/cursor/artifacts/presence-two-clients-b-sees-a.png',
+                path: path.join(ARTIFACTS, 'presence-two-clients-b-sees-a.png'),
                 fullPage: false,
             });
 
@@ -87,14 +107,14 @@ test.describe('tenant presence and chat notices (two clients)', () => {
             await expect
                 .poll(async () => {
                     const dbg = await readPresenceDebug(pageA);
-                    return dbg.systemMessages.some(
-                        (text) => text.includes(nameB) && text.includes('退出'),
+                    return dbg.systemMessages.some((text) =>
+                        systemMessageIndicatesLeave(text, nameB),
                     );
                 }, { timeout: 120_000 })
                 .toBe(true);
 
             await pageA.screenshot({
-                path: '/opt/cursor/artifacts/presence-two-clients-a-leave-notice.png',
+                path: path.join(ARTIFACTS, 'presence-two-clients-a-leave-notice.png'),
                 fullPage: false,
             });
         } finally {

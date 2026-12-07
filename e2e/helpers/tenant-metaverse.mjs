@@ -6,6 +6,10 @@ export const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
 export const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'dev-admin-password-16';
 export const HAS_GEMINI = Boolean(String(process.env.GEMINI_API_KEY || '').trim());
 
+/** prepareTenantPlaywrightEntry と同程度まで待つ（本番初回ロードは 120s を超えることがある） */
+export const E2E_METAVERSE_READY_TIMEOUT_MS =
+    Number.parseInt(process.env.E2E_METAVERSE_READY_TIMEOUT_MS || '', 10) || 300_000;
+
 /**
  * E2E 用 harness フラグと操作方式を事前設定
  * @param {import('@playwright/test').Page} page
@@ -145,7 +149,7 @@ export async function expectMetaverseReady(page) {
     await expect(page.locator('#canvas')).toBeVisible({ timeout: 30_000 });
     await expect
         .poll(async () => page.locator('html').getAttribute('data-tenant-metaverse-ready'), {
-            timeout: 120_000,
+            timeout: E2E_METAVERSE_READY_TIMEOUT_MS,
         })
         .toBe('true');
 
