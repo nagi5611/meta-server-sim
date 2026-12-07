@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { enterWorld, dismissBlockingModals } from './helpers/tenant-metaverse-agent.mjs';
+import { waitForSocketConnected } from './helpers/tenant-metaverse.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
 const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
@@ -20,8 +21,20 @@ async function waitForOverlayReady(page) {
                     window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
                 );
                 if (!snap?.connection?.includes('接続')) return false;
-                if (!/WebSocket \(TCP\)/.test(snap.positionTransport || '')) return false;
-                return /ms/.test(snap.ping || '');
+                return /WebSocket \(TCP\)/.test(snap.positionTransport || '');
+            },
+            { timeout: READY_MS },
+        )
+        .toBe(true);
+    await waitForSocketConnected(page);
+    await expect
+        .poll(
+            async () => {
+                const ping =
+                    (await page.evaluate(() =>
+                        window.__tenantE2E?.getRoomPresenceOverlaySnapshot?.(),
+                    ))?.ping || '';
+                return /ms/.test(ping);
             },
             { timeout: READY_MS },
         )
