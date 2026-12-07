@@ -211,7 +211,7 @@ export async function waitForSocketConnected(page) {
                     throw err;
                 }
             },
-            { timeout: 120_000 },
+            { timeout: E2E_METAVERSE_READY_TIMEOUT_MS },
         )
         .toBe(true);
 }

@@ -5,14 +5,18 @@ import { enterWorld } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
 const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
+const PRESENCE_POLL_TIMEOUT_MS =
+    Number.parseInt(process.env.E2E_PRESENCE_POLL_TIMEOUT_MS || '', 10) || 240_000;
 
 /**
  * @param {string} text
  * @param {string} displayName
  */
 function systemMessageIndicatesJoin(text, displayName) {
-    if (!text.includes(displayName)) return false;
-    return /\bjoined\b|参加/i.test(text);
+    if (!/\bjoined\b|参加/i.test(text)) return false;
+    if (text.includes(displayName)) return true;
+    // サーバーが汎用表示名のとき（例: Guest joined）
+    return /\bguest joined\b/i.test(text);
 }
 
 /**
