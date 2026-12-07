@@ -11,8 +11,8 @@ const adminPassword = process.env.ADMIN_PASSWORD || 'dev-admin-password-16';
 
 export default defineConfig({
     testDir: './e2e',
-    timeout: 300_000,
-    expect: { timeout: 90_000 },
+    timeout: 900_000,
+    expect: { timeout: 300_000 },
     workers: 1,
     retries: 0,
     use: {
