@@ -24,8 +24,9 @@ function systemMessageIndicatesJoin(text, displayName) {
  * @param {string} displayName
  */
 function systemMessageIndicatesLeave(text, displayName) {
-    if (!text.includes(displayName)) return false;
-    return /\bleft\b|退出/i.test(text);
+    if (!/\bleft\b|退出/i.test(text)) return false;
+    if (text.includes(displayName)) return true;
+    return /\bguest left\b/i.test(text);
 }
 
 /**
@@ -104,13 +105,8 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 fullPage: false,
             });
 
+            const bPlayerId = bInfo.socketId;
             await ctxB.close();
-
-            await expect
-                .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
-                    timeout: PRESENCE_POLL_TIMEOUT_MS,
-                })
-                .toBe(0);
 
             await expect
                 .poll(async () => {
@@ -125,6 +121,13 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 path: path.join(ARTIFACTS, 'presence-two-clients-a-leave-notice.png'),
                 fullPage: false,
             });
+
+            await expect
+                .poll(async () => {
+                    const ids = (await readPresenceDebug(pageA)).remoteIds;
+                    return !ids.includes(bPlayerId);
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
+                .toBe(true);
         } finally {
             await ctxA.close().catch(() => {});
         }

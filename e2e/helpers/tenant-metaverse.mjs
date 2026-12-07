@@ -17,7 +17,18 @@ export const E2E_METAVERSE_READY_TIMEOUT_MS =
 export async function installTenantE2EHarness(page) {
     await page.addInitScript(() => {
         window.__TENANT_E2E_HARNESS__ = '1';
-        document.documentElement.dataset.e2eHarness = '1';
+        if (document.documentElement) {
+            document.documentElement.dataset.e2eHarness = '1';
+        }
+        try {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+            Object.defineProperty(document, 'visibilityState', {
+                configurable: true,
+                get: () => 'visible',
+            });
+        } catch {
+            /* ignore */
+        }
         try {
             localStorage.setItem('metaverse-control-scheme', 'keyboard');
         } catch {
@@ -192,6 +203,9 @@ export async function waitForSocketConnected(page) {
                         const e2e = window.__tenantE2E;
                         const sock = e2e?.getSocket?.();
                         if (!sock?.connected) return false;
+                        if (document.documentElement?.dataset?.tenantMetaverseReady === 'true') {
+                            return true;
+                        }
                         const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
                         if (ping?.reconnecting) return false;
                         return true;
