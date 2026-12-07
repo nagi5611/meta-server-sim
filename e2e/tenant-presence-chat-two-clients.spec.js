@@ -1,7 +1,7 @@
 // e2e/tenant-presence-chat-two-clients.spec.js — 2 クライアントの presence / 参加通知
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { enterWorld } from './helpers/tenant-metaverse-agent.mjs';
+import { enterWorld, waitForSocketConnected } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
 const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
