@@ -51,7 +51,7 @@
         "@web-ar-studio/webar-engine-sdk": "^1.0.24",
         "aws4fetch": "^1.0.20",
         "bcryptjs": "^3.0.3",
-        "better-sqlite3": "^12.11.1",
+        "better-sqlite3": "^13.2.0",
         "bootstrap-icons": "^1.13.2",
         "cheerio": "^1.2.0",
         "cross-env": "^7.0.3",
