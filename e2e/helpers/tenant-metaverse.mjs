@@ -16,6 +16,7 @@ export async function installTenantE2EHarness(page) {
         document.documentElement.dataset.e2eHarness = '1';
         try {
             localStorage.setItem('metaverse-control-scheme', 'keyboard');
+            localStorage.setItem('tenant-room-presence-overlay-collapsed', '0');
         } catch {
             /* ignore */
         }
@@ -129,6 +130,8 @@ export async function setAdminToken(page, token) {
  * @param {import('@playwright/test').Page} page
  */
 export async function expectMetaverseReady(page) {
+    const readyMs = Number(process.env.E2E_METAVERSE_READY_MS || 120_000);
+    const worldNameMs = Number(process.env.E2E_METAVERSE_WORLD_NAME_MS || 180_000);
     const consoleLines = [];
     page.on('console', (msg) => {
         consoleLines.push(`[${msg.type()}] ${msg.text()}`);
@@ -145,7 +148,7 @@ export async function expectMetaverseReady(page) {
     await expect(page.locator('#canvas')).toBeVisible({ timeout: 30_000 });
     await expect
         .poll(async () => page.locator('html').getAttribute('data-tenant-metaverse-ready'), {
-            timeout: 120_000,
+            timeout: readyMs,
         })
         .toBe('true');
 
@@ -158,7 +161,7 @@ export async function expectMetaverseReady(page) {
     expect(fatal, `console fatal errors: ${fatal.join(' | ')}`).toEqual([]);
 
     await expect
-        .poll(async () => page.locator('#world-name').textContent(), { timeout: 180_000 })
+        .poll(async () => page.locator('#world-name').textContent(), { timeout: worldNameMs })
         .not.toBe('-');
     await expect(page.locator('#menu-bar')).toBeVisible();
 }
@@ -179,6 +182,7 @@ export async function gotoTenantMetaverse(page, tenantId = TENANT_ID) {
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForSocketConnected(page) {
+    const socketReadyMs = Number(process.env.E2E_SOCKET_READY_MS || 120_000);
     let stableTicks = 0;
     await expect
         .poll(
@@ -189,7 +193,10 @@ export async function waitForSocketConnected(page) {
                         const sock = e2e?.getSocket?.();
                         if (!sock?.connected) return false;
                         const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
-                        if (ping?.reconnecting) return false;
+                        if (!ping || ping.reconnecting) return false;
+                        if (typeof ping.pingMs !== 'number' || !Number.isFinite(ping.pingMs)) {
+                            return false;
+                        }
                         return true;
                     });
                     if (!ready) {
@@ -207,7 +214,7 @@ export async function waitForSocketConnected(page) {
                     throw err;
                 }
             },
-            { timeout: 120_000 },
+            { timeout: socketReadyMs },
         )
         .toBe(true);
 }
