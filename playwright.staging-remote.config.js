@@ -40,6 +40,20 @@ export default defineConfig({
             testMatch: /tenant-world-edit-draft-mutation\.spec\.js/,
         },
         {
+            name: 'staging-vc-reconnect',
+            testMatch: /tenant-vc-reconnect\.spec\.js/,
+            use: {
+                permissions: ['microphone', 'camera'],
+                launchOptions: {
+                    args: [
+                        '--use-fake-ui-for-media-stream',
+                        '--use-fake-device-for-media-stream',
+                        '--no-sandbox',
+                    ],
+                },
+            },
+        },
+        {
             name: 'staging-presence',
             testMatch: /tenant-presence-chat-two-clients\.spec\.js/,
         },
