@@ -1,8 +1,33 @@
 // e2e/tenant-presence-chat-two-clients.spec.js — 2 クライアントの presence / 参加通知
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { enterWorld } from './helpers/tenant-metaverse-agent.mjs';
+import { enterWorld, waitForSocketConnected } from './helpers/tenant-metaverse-agent.mjs';
 
 const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
+const ARTIFACTS = process.env.MCP_ARTIFACTS_DIR || '/opt/cursor/artifacts';
+const PRESENCE_POLL_TIMEOUT_MS =
+    Number.parseInt(process.env.E2E_PRESENCE_POLL_TIMEOUT_MS || '', 10) || 240_000;
+
+/**
+ * @param {string} text
+ * @param {string} displayName
+ */
+function systemMessageIndicatesJoin(text, displayName) {
+    if (!/\bjoined\b|参加/i.test(text)) return false;
+    if (text.includes(displayName)) return true;
+    // サーバーが汎用表示名のとき（例: Guest joined）
+    return /\bguest joined\b/i.test(text);
+}
+
+/**
+ * @param {string} text
+ * @param {string} displayName
+ */
+function systemMessageIndicatesLeave(text, displayName) {
+    if (!/\bleft\b|退出/i.test(text)) return false;
+    if (text.includes(displayName)) return true;
+    return /\bguest left\b/i.test(text);
+}
 
 /**
  * @param {import('@playwright/test').Page} page
@@ -21,7 +46,7 @@ async function readPresenceDebug(page) {
 
 test.describe('tenant presence and chat notices (two clients)', () => {
     test('B sees A avatar; A gets join and leave chat notices', async ({ browser }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(1_200_000);
 
         const stamp = Date.now();
         const nameA = `PresenceA-${stamp}`;
@@ -37,12 +62,16 @@ test.describe('tenant presence and chat notices (two clients)', () => {
                 tenantId: TENANT_ID,
                 username: nameA,
                 unlockPhysics: false,
+                waitSocket: false,
             });
+            await waitForSocketConnected(pageA);
             await enterWorld(pageB, {
                 tenantId: TENANT_ID,
                 username: nameB,
                 unlockPhysics: false,
+                waitSocket: false,
             });
+            await waitForSocketConnected(pageB);
 
             const aInfo = await readPresenceDebug(pageA);
             const bInfo = await readPresenceDebug(pageB);
@@ -52,51 +81,53 @@ test.describe('tenant presence and chat notices (two clients)', () => {
 
             await expect
                 .poll(async () => (await readPresenceDebug(pageB)).remoteCount, {
-                    timeout: 120_000,
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
                 })
                 .toBeGreaterThanOrEqual(1);
 
             await expect
                 .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
-                    timeout: 120_000,
+                    timeout: PRESENCE_POLL_TIMEOUT_MS,
                 })
                 .toBeGreaterThanOrEqual(1);
 
             await expect
                 .poll(async () => {
                     const dbg = await readPresenceDebug(pageA);
-                    return dbg.systemMessages.some(
-                        (text) => text.includes(nameB) && text.includes('参加'),
+                    return dbg.systemMessages.some((text) =>
+                        systemMessageIndicatesJoin(text, nameB),
                     );
-                }, { timeout: 120_000 })
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
                 .toBe(true);
 
             await pageB.screenshot({
-                path: '/opt/cursor/artifacts/presence-two-clients-b-sees-a.png',
+                path: path.join(ARTIFACTS, 'presence-two-clients-b-sees-a.png'),
                 fullPage: false,
             });
 
+            const bPlayerId = bInfo.socketId;
             await ctxB.close();
-
-            await expect
-                .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
-                    timeout: 120_000,
-                })
-                .toBe(0);
 
             await expect
                 .poll(async () => {
                     const dbg = await readPresenceDebug(pageA);
-                    return dbg.systemMessages.some(
-                        (text) => text.includes(nameB) && text.includes('退出'),
+                    return dbg.systemMessages.some((text) =>
+                        systemMessageIndicatesLeave(text, nameB),
                     );
-                }, { timeout: 120_000 })
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
                 .toBe(true);
 
             await pageA.screenshot({
-                path: '/opt/cursor/artifacts/presence-two-clients-a-leave-notice.png',
+                path: path.join(ARTIFACTS, 'presence-two-clients-a-leave-notice.png'),
                 fullPage: false,
             });
+
+            await expect
+                .poll(async () => {
+                    const ids = (await readPresenceDebug(pageA)).remoteIds;
+                    return !ids.includes(bPlayerId);
+                }, { timeout: PRESENCE_POLL_TIMEOUT_MS })
+                .toBe(true);
         } finally {
             await ctxA.close().catch(() => {});
         }

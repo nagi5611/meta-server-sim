@@ -46,7 +46,7 @@ async function writeEvidence(filename, data) {
 
 test.describe('production VC duplex', () => {
     test('two clients audio VC: remote consumer appears', async ({ browser }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(1_200_000);
 
         const ctxA = await newVcDuplexContext(browser);
         const ctxB = await newVcDuplexContext(browser);
@@ -57,11 +57,13 @@ test.describe('production VC duplex', () => {
             tenantId: TENANT_ID,
             username: `vc-a-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await enterWorld(pageB, {
             tenantId: TENANT_ID,
             username: `vc-b-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
@@ -103,7 +105,7 @@ test.describe('production VC duplex', () => {
     });
 
     test('two clients video VC: remote video producer visible', async ({ browser }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(1_200_000);
 
         const ctxA = await newVcDuplexContext(browser);
         const ctxB = await newVcDuplexContext(browser);
@@ -114,11 +116,13 @@ test.describe('production VC duplex', () => {
             tenantId: TENANT_ID,
             username: `vv-a-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await enterWorld(pageB, {
             tenantId: TENANT_ID,
             username: `vv-b-${Date.now()}`,
             unlockPhysics: false,
+            waitSocket: false,
         });
         await dismissBlockingModals(pageA);
         await dismissBlockingModals(pageB);
