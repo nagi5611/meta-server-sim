@@ -1,0 +1,104 @@
+// e2e/tenant-presence-chat-two-clients.spec.js — 2 クライアントの presence / 参加通知
+import { test, expect } from '@playwright/test';
+import { enterWorld } from './helpers/tenant-metaverse-agent.mjs';
+
+const TENANT_ID = process.env.E2E_TENANT_ID || 'P-01';
+
+/**
+ * @param {import('@playwright/test').Page} page
+ */
+async function readPresenceDebug(page) {
+    return page.evaluate(() => {
+        const e2e = window.__tenantE2E;
+        return {
+            remoteCount: e2e?.getRemotePlayerCount?.() ?? 0,
+            remoteIds: e2e?.getRemotePlayerIds?.() ?? [],
+            systemMessages: e2e?.getChatSystemMessageTexts?.() ?? [],
+            socketId: e2e?.getSocket?.()?.id ?? null,
+        };
+    });
+}
+
+test.describe('tenant presence and chat notices (two clients)', () => {
+    test('B sees A avatar; A gets join and leave chat notices', async ({ browser }) => {
+        test.setTimeout(420_000);
+
+        const stamp = Date.now();
+        const nameA = `PresenceA-${stamp}`;
+        const nameB = `PresenceB-${stamp}`;
+
+        const ctxA = await browser.newContext();
+        const ctxB = await browser.newContext();
+        const pageA = await ctxA.newPage();
+        const pageB = await ctxB.newPage();
+
+        try {
+            await enterWorld(pageA, {
+                tenantId: TENANT_ID,
+                username: nameA,
+                unlockPhysics: false,
+            });
+            await enterWorld(pageB, {
+                tenantId: TENANT_ID,
+                username: nameB,
+                unlockPhysics: false,
+            });
+
+            const aInfo = await readPresenceDebug(pageA);
+            const bInfo = await readPresenceDebug(pageB);
+            expect(aInfo.socketId).toBeTruthy();
+            expect(bInfo.socketId).toBeTruthy();
+            expect(aInfo.socketId).not.toEqual(bInfo.socketId);
+
+            await expect
+                .poll(async () => (await readPresenceDebug(pageB)).remoteCount, {
+                    timeout: 120_000,
+                })
+                .toBeGreaterThanOrEqual(1);
+
+            await expect
+                .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
+                    timeout: 120_000,
+                })
+                .toBeGreaterThanOrEqual(1);
+
+            await expect
+                .poll(async () => {
+                    const dbg = await readPresenceDebug(pageA);
+                    return dbg.systemMessages.some(
+                        (text) => text.includes(nameB) && text.includes('参加'),
+                    );
+                }, { timeout: 120_000 })
+                .toBe(true);
+
+            await pageB.screenshot({
+                path: '/opt/cursor/artifacts/presence-two-clients-b-sees-a.png',
+                fullPage: false,
+            });
+
+            await ctxB.close();
+
+            await expect
+                .poll(async () => (await readPresenceDebug(pageA)).remoteCount, {
+                    timeout: 120_000,
+                })
+                .toBe(0);
+
+            await expect
+                .poll(async () => {
+                    const dbg = await readPresenceDebug(pageA);
+                    return dbg.systemMessages.some(
+                        (text) => text.includes(nameB) && text.includes('退出'),
+                    );
+                }, { timeout: 120_000 })
+                .toBe(true);
+
+            await pageA.screenshot({
+                path: '/opt/cursor/artifacts/presence-two-clients-a-leave-notice.png',
+                fullPage: false,
+            });
+        } finally {
+            await ctxA.close().catch(() => {});
+        }
+    });
+});

@@ -53,5 +53,9 @@ export default defineConfig({
                 },
             },
         },
+        {
+            name: 'staging-presence',
+            testMatch: /tenant-presence-chat-two-clients\.spec\.js/,
+        },
     ],
 });

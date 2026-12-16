@@ -70,6 +70,9 @@ class ChatManager {
         /** @type {Set<() => void>} */
         this._messageListeners = new Set();
 
+        /** 参加通知済み（再接続で重複させない） */
+        this._announcedPresenceIds = new Set();
+
         this.init();
     }
 
@@ -183,9 +186,11 @@ class ChatManager {
 
         // Close emoji menu when clicking outside
         document.addEventListener('click', (e) => {
-            if (this.emojiMenu.classList.contains('show') && 
-                !this.emojiMenu.contains(e.target) && 
-                !this.stampBtn.contains(e.target)) {
+            if (
+                this.emojiMenu?.classList.contains('show') &&
+                !this.emojiMenu.contains(e.target) &&
+                !(this.stampBtn && this.stampBtn.contains(e.target))
+            ) {
                 this.hideEmojiMenu();
             }
         });
@@ -212,8 +217,44 @@ class ChatManager {
         }
     }
 
+    /**
+     * @param {object} playerState
+     * @returns {string}
+     */
+    _playerDisplayNameFromState(playerState) {
+        const name = playerState?.displayName || playerState?.username;
+        return typeof name === 'string' && name.trim() ? name.trim() : 'Guest';
+    }
+
+    /**
+     * 既にルームにいるプレイヤーを通知済みとして登録（参加メッセージは出さない）
+     */
+    seedAnnouncedPresenceWithoutMessages() {
+        const myId = this.networkManager?.myPlayerId;
+        const snapshot = this.networkManager?.lastPlayersSnapshot;
+        if (Array.isArray(snapshot)) {
+            for (const p of snapshot) {
+                if (!p?.id || p.id === myId) continue;
+                this._announcedPresenceIds.add(p.id);
+                this.connectedPlayers.set(p.id, this._playerDisplayNameFromState(p));
+            }
+        }
+        const remoteIds = this.playerManager?.remotePlayers?.keys?.();
+        if (remoteIds) {
+            for (const id of remoteIds) {
+                if (id && id !== myId) this._announcedPresenceIds.add(id);
+            }
+        }
+    }
+
     setupNetworkEvents() {
         const socket = this.networkManager.socket;
+        if (!socket) return;
+
+        const presenceEvents = ['chat-receive', 'chat-translated-patch', 'chat-my-message', 'emoji-broadcast', 'player-joined', 'player-left', 'current-players'];
+        for (const ev of presenceEvents) {
+            socket.off(ev);
+        }
 
         // Receive chat message from others
         socket.on('chat-receive', (data) => {
@@ -243,29 +284,43 @@ class ChatManager {
 
         // Player joined
         socket.on('player-joined', (playerState) => {
-            this.connectedPlayers.set(playerState.id, playerState.username);
-            if (!this._isPlayerBlocked(playerState.id)) {
-                this.addSystemMessage(t('chat.joined', { name: playerState.username }));
-            }
+            if (!playerState?.id) return;
+            const name = this._playerDisplayNameFromState(playerState);
+            this.connectedPlayers.set(playerState.id, name);
+            if (this._isPlayerBlocked(playerState.id)) return;
+            if (this._announcedPresenceIds.has(playerState.id)) return;
+            this._announcedPresenceIds.add(playerState.id);
+            this.addSystemMessage(t('chat.joined', { name }));
         });
 
         // Player left
         socket.on('player-left', (playerId) => {
-            const username = this.connectedPlayers.get(playerId);
+            if (!playerId) return;
+            let username = this.connectedPlayers.get(playerId);
+            if (!username) {
+                const snap = this.networkManager?.lastPlayersSnapshot?.find((p) => p.id === playerId);
+                username = snap ? this._playerDisplayNameFromState(snap) : null;
+            }
             if (username) {
                 this.addSystemMessage(t('chat.left', { name: username }));
-                this.connectedPlayers.delete(playerId);
             }
+            this.connectedPlayers.delete(playerId);
+            this._announcedPresenceIds.delete(playerId);
         });
 
         // Current players list
         socket.on('current-players', (players) => {
-            players.forEach(player => {
-                if (player.username) {
-                    this.connectedPlayers.set(player.id, player.username);
-                }
+            if (!Array.isArray(players)) return;
+            const myId = this.networkManager.myPlayerId;
+            players.forEach((player) => {
+                if (!player?.id || player.id === myId) return;
+                const name = this._playerDisplayNameFromState(player);
+                this.connectedPlayers.set(player.id, name);
+                this._announcedPresenceIds.add(player.id);
             });
         });
+
+        this.seedAnnouncedPresenceWithoutMessages();
     }
 
     /**
