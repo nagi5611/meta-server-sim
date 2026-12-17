@@ -57,6 +57,8 @@ data/platform/*
 !data/platform/network-config.example.json
 !data/platform/fleet-registry.json
 !data/platform/lobby-catalog.example.json
+!data/platform/avatar-catalog-cc0.example.json
+!data/platform/avatar-catalog-enabled.example.json
 lobby-secrets.env
 
 # Test / coverage
