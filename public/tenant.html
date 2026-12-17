@@ -496,12 +496,13 @@
                         <div class="setting-item">
                             <label for="skyTimeOfDay">空の時間帯:</label>
                             <select id="skyTimeOfDay">
-                                <option value="morning">朝</option>
-                                <option value="noon" selected>昼</option>
-                                <option value="evening">夕</option>
-                                <option value="night">夜</option>
+                                <option value="server" selected>自動（サーバー同期・30分で1周）</option>
+                                <option value="morning">朝（固定）</option>
+                                <option value="noon">昼（固定）</option>
+                                <option value="evening">夕（固定）</option>
+                                <option value="night">夜（固定）</option>
                             </select>
-                            <div class="setting-description">スカイドームと太陽光のプリセット（スカイドームは描画距離外でも表示）</div>
+                            <div class="setting-description">全ユーザー共通のサーバー時刻で朝→昼→夕→夜を約7.5分ずつ循環。固定は自分の画面のみ</div>
                         </div>
                         <div class="setting-item">
                             <label for="viewDistanceM"><span data-i18n="settings.viewDistanceLabel"></span> <span id="viewDistanceMValue">50</span> <span data-i18n="settings.viewDistanceUnit">m</span></label>

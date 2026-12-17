@@ -59,6 +59,7 @@ async function main() {
     await enterWorld(page);
 
     const results = [];
+    await page.evaluate(() => window.__tenantSkybox?.setMode?.('manual'));
     for (const preset of PRESETS) {
         await page.evaluate((p) => window.__tenantSkybox?.setPreset(p), preset);
         await page.waitForTimeout(1200);

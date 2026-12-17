@@ -670,7 +670,7 @@ class TenantMetaverseApp {
         });
         this.menuManager.setSceneManager(this.sceneManager);
         this.menuManager.setPlayerManager(this.playerManager);
-        installTenantSkyboxTimeOfDay(this.sceneManager);
+        void installTenantSkyboxTimeOfDay(this.sceneManager);
         this.sceneManager.applyGraphicsSettings(this.menuManager.settings);
         this.playerManager.applyVisualMode(this.menuManager.settings.visualMode);
         this.characterController.setHeadPositionProvider((out) =>

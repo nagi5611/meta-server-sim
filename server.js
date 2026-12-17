@@ -27,6 +27,7 @@ import {
 } from './lib/platform-network-config.js';
 
 import { resolveLobbyPublicUrl } from './lib/lobby-public-url.js';
+import { getSkyTimeState, resolveSkyTimeEpochMs } from './lib/sky-time-of-day.js';
 
 import { loadTenantRegistry, listTenants } from './lib/tenant-registry.js';
 import { reconcileAllTenantsAssetsToR2 } from './lib/tenant-r2-sync.js';
@@ -261,11 +262,16 @@ app.get('/api/client-config', (req, res) => {
 
         lobbyPublicUrl: resolveLobbyPublicUrl(),
 
+        skyTime: getSkyTimeState(Date.now(), resolveSkyTimeEpochMs()),
+
     });
 
 });
 
-
+app.get('/api/sky-time', (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.json(getSkyTimeState(Date.now(), resolveSkyTimeEpochMs()));
+});
 
 if (isProductionBuild) {
     app.use(

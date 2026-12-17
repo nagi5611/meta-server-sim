@@ -1,10 +1,21 @@
-// public/js/tenant-skybox-time-of-day.js — 朝・昼・夕・夜のグラデーションスカイドーム
+// public/js/tenant-skybox-time-of-day.js — 朝・昼・夕・夜（サーバー共通 30 分サイクル）
 import * as THREE from 'three';
 import SceneManager from '../../../metaverse-simple/public/js/scene-manager.js';
+import {
+    getSkyTimeState,
+    normalizeSkyTimeOfDay,
+    SKY_CYCLE_MS,
+} from '../../lib/sky-time-of-day.js';
+import { loadClientConfigOnce } from './tenant-client-config.js';
+import { toTenantUrl } from './tenant-runtime-shim.js';
+
+export { normalizeSkyTimeOfDay };
 
 export const SKYBOX_STORAGE_KEY = 'metaverseSkyTimeOfDay';
+export const SKYBOX_MODE_KEY = 'metaverseSkyTimeOfDayMode';
 
 /** @typedef {'morning'|'noon'|'evening'|'night'} SkyTimeOfDay */
+/** @typedef {'server'|'manual'} SkyTimeMode */
 
 /**
  * @typedef {{
@@ -83,23 +94,47 @@ export const SKYBOX_PRESETS = {
     },
 };
 
+/** @type {number} */
+let skyEpochMs = 0;
+/** @type {number} */
+let clockOffsetMs = 0;
+/** @type {SkyTimeMode} */
+let activeMode = 'server';
+/** @type {SkyTimeOfDay} */
+let manualPreset = 'noon';
+/** @type {ReturnType<typeof setTimeout> | null} */
+let phaseTimer = null;
+/** @type {ReturnType<typeof setInterval> | null} */
+let resyncTimer = null;
+
 /**
- * @param {unknown} value
- * @returns {SkyTimeOfDay}
+ * @returns {number}
  */
-export function normalizeSkyTimeOfDay(value) {
-    const v = String(value || '').trim();
-    if (v in SKYBOX_PRESETS) return /** @type {SkyTimeOfDay} */ (v);
-    return 'noon';
+function serverNowMs() {
+    return Date.now() + clockOffsetMs;
+}
+
+/**
+ * @returns {SkyTimeMode}
+ */
+function readStoredMode() {
+    try {
+        const q = new URLSearchParams(window.location.search).get('skyTimeOfDay');
+        if (q && q !== 'server') return 'manual';
+        const mode = localStorage.getItem(SKYBOX_MODE_KEY);
+        return mode === 'manual' ? 'manual' : 'server';
+    } catch {
+        return 'server';
+    }
 }
 
 /**
  * @returns {SkyTimeOfDay}
  */
-export function getStoredSkyTimeOfDay() {
+function readManualPreset() {
     try {
         const q = new URLSearchParams(window.location.search).get('skyTimeOfDay');
-        if (q) return normalizeSkyTimeOfDay(q);
+        if (q && q !== 'server') return normalizeSkyTimeOfDay(q);
         return normalizeSkyTimeOfDay(localStorage.getItem(SKYBOX_STORAGE_KEY));
     } catch {
         return 'noon';
@@ -107,13 +142,35 @@ export function getStoredSkyTimeOfDay() {
 }
 
 /**
- * @param {SkyTimeOfDay} presetId
+ * @returns {SkyTimeOfDay}
  */
-export function persistSkyTimeOfDay(presetId) {
+export function resolveEffectiveSkyTimeOfDay() {
+    if (activeMode === 'manual') return manualPreset;
+    return getSkyTimeState(serverNowMs(), skyEpochMs).skyTimeOfDay;
+}
+
+/**
+ * @param {SkyTimeMode} mode
+ * @param {SkyTimeOfDay} [preset]
+ */
+function persistMode(mode, preset) {
     try {
-        localStorage.setItem(SKYBOX_STORAGE_KEY, presetId);
+        localStorage.setItem(SKYBOX_MODE_KEY, mode);
+        if (preset) localStorage.setItem(SKYBOX_STORAGE_KEY, preset);
     } catch {
         /* ignore */
+    }
+}
+
+/**
+ * @param {{ serverTimeMs?: number, epochMs?: number }} skyPayload
+ */
+function ingestServerSkyPayload(skyPayload) {
+    if (skyPayload?.serverTimeMs != null) {
+        clockOffsetMs = Number(skyPayload.serverTimeMs) - Date.now();
+    }
+    if (skyPayload?.epochMs != null) {
+        skyEpochMs = Number(skyPayload.epochMs) || 0;
     }
 }
 
@@ -159,44 +216,116 @@ export function applySkyboxTimeOfDay(sceneManager, presetId) {
 let addWorldLightsPatched = false;
 
 /**
- * 設定 UI とワールド再読込後の再適用
  * @param {SceneManager} sceneManager
- * @returns {{ setPreset: (id: SkyTimeOfDay) => void, getPreset: () => SkyTimeOfDay }}
+ * @param {() => void} onPhaseMaybeChanged
  */
-export function installTenantSkyboxTimeOfDay(sceneManager) {
+function scheduleServerPhaseTick(sceneManager, onPhaseMaybeChanged) {
+    if (phaseTimer) clearTimeout(phaseTimer);
+    if (activeMode !== 'server') return;
+    const state = getSkyTimeState(serverNowMs(), skyEpochMs);
+    const delay = Math.max(500, state.nextPhaseAtMs - serverNowMs() + 50);
+    phaseTimer = setTimeout(() => {
+        onPhaseMaybeChanged();
+        scheduleServerPhaseTick(sceneManager, onPhaseMaybeChanged);
+    }, delay);
+}
+
+/**
+ * @param {SceneManager} sceneManager
+ * @returns {Promise<{ setPreset: (id: SkyTimeOfDay) => void, getPreset: () => SkyTimeOfDay, setMode: (m: SkyTimeMode) => void }>}
+ */
+export async function installTenantSkyboxTimeOfDay(sceneManager) {
     if (!addWorldLightsPatched) {
         const original = SceneManager.prototype.addWorldLights;
         SceneManager.prototype.addWorldLights = function patchedAddWorldLights(lightsConfig) {
             original.call(this, lightsConfig);
-            applySkyboxTimeOfDay(this, getStoredSkyTimeOfDay());
+            applySkyboxTimeOfDay(this, resolveEffectiveSkyTimeOfDay());
         };
         addWorldLightsPatched = true;
     }
 
+    activeMode = readStoredMode();
+    manualPreset = readManualPreset();
+
+    try {
+        const cfg = await loadClientConfigOnce();
+        if (cfg?.skyTime) ingestServerSkyPayload(cfg.skyTime);
+    } catch {
+        try {
+            const res = await fetch(toTenantUrl('/api/sky-time'), { credentials: 'include' });
+            const json = await res.json();
+            ingestServerSkyPayload(json);
+        } catch {
+            /* server clock unavailable; fall back to local Date */
+        }
+    }
+
     const select = document.getElementById('skyTimeOfDay');
-    let current = getStoredSkyTimeOfDay();
+    let current = resolveEffectiveSkyTimeOfDay();
+
+    const refreshUi = () => {
+        if (!select) return;
+        select.value = activeMode === 'server' ? 'server' : current;
+    };
+
+    const applyCurrent = () => {
+        current = resolveEffectiveSkyTimeOfDay();
+        applySkyboxTimeOfDay(sceneManager, current);
+        refreshUi();
+    };
+
+    const setMode = (mode) => {
+        activeMode = mode === 'manual' ? 'manual' : 'server';
+        persistMode(activeMode, manualPreset);
+        applyCurrent();
+        scheduleServerPhaseTick(sceneManager, applyCurrent);
+    };
 
     const setPreset = (id) => {
-        current = normalizeSkyTimeOfDay(id);
-        persistSkyTimeOfDay(current);
+        manualPreset = normalizeSkyTimeOfDay(id);
+        activeMode = 'manual';
+        persistMode('manual', manualPreset);
+        current = manualPreset;
         applySkyboxTimeOfDay(sceneManager, current);
-        if (select && select.value !== current) {
-            select.value = current;
-        }
+        refreshUi();
+        if (phaseTimer) clearTimeout(phaseTimer);
     };
 
     if (select) {
-        select.value = current;
+        refreshUi();
         select.addEventListener('change', () => {
-            setPreset(normalizeSkyTimeOfDay(select.value));
+            const v = String(select.value || '').trim();
+            if (v === 'server') {
+                setMode('server');
+                return;
+            }
+            setPreset(normalizeSkyTimeOfDay(v));
         });
     }
 
-    applySkyboxTimeOfDay(sceneManager, current);
+    applyCurrent();
+    scheduleServerPhaseTick(sceneManager, applyCurrent);
+
+    if (resyncTimer) clearInterval(resyncTimer);
+    resyncTimer = setInterval(async () => {
+        if (activeMode !== 'server') return;
+        try {
+            const res = await fetch(toTenantUrl('/api/sky-time'), { credentials: 'include' });
+            const json = await res.json();
+            ingestServerSkyPayload(json);
+            applyCurrent();
+        } catch {
+            /* ignore */
+        }
+    }, 5 * 60 * 1000);
 
     const api = {
         setPreset,
-        getPreset: () => current,
+        getPreset: () => resolveEffectiveSkyTimeOfDay(),
+        setMode,
+        getMode: () => activeMode,
+        getServerState: () => getSkyTimeState(serverNowMs(), skyEpochMs),
+        cycleMs: SKY_CYCLE_MS,
         presets: Object.keys(SKYBOX_PRESETS),
     };
     window.__tenantSkybox = api;
