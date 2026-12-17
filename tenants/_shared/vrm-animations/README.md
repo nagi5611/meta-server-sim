@@ -9,7 +9,16 @@
 - `run.vrma`
 - `jump.vrma`
 
-本番・検証環境では、利用する CC0 パックの出典・ライセンス表記をこの README に追記してください。ファイル本体はサイズの都合でリポジトリに含めない場合があります（デプロイ時に同期）。
+## 出典（配置済みクリップ）
+
+| ファイル | 元データ（CC0 Quaternius / UAL） | 取得 |
+|----------|----------------------------------|------|
+| `idle.vrma` | `Idle_Loop.vrma` | [Sanami/open-vrma](https://huggingface.co/datasets/Sanami/open-vrma) `quaternius/ual1/` |
+| `walk.vrma` | `Walk_Loop.vrma` | 同上 |
+| `run.vrma` | `Sprint_Loop.vrma` | 同上（走行用） |
+| `jump.vrma` | `Jump_Loop.vrma` | 同上 |
+
+作者: **Quaternius** — CC0（クレジット歓迎）。再配布条件はデータセット `LICENSE` を参照。
 
 ## クライアント
 
