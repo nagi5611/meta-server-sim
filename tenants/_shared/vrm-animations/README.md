@@ -13,4 +13,4 @@
 
 ## クライアント
 
-`public/js/tenant-vrm-avatar-loader.js` が `/:tenantId/tenants/_shared/vrm-animations/*.vrma` を読み込みます（テナント静的配信経由）。
+`public/js/tenant-vrm-avatar-loader.js` は `/shared/vrm-animations/*.vrma` を読み込みます（`server.js` の静的配信。テナント配下の `/tenants/_shared` ミラーも可）。
