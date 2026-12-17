@@ -531,13 +531,15 @@ class TenantMetaverseApp {
             await this._onNetworkPostConnect();
         });
 
+        if (isTenantE2EHarnessEnabled()) {
+            this.networkManager._applyE2EHarnessNetworkTuning?.();
+        }
+
         await this.networkManager.connect();
         if (this.taikoGameManager?.setSocket) {
             this.taikoGameManager.setSocket(this.networkManager.socket);
         }
         if (isTenantE2EHarnessEnabled()) {
-            this.networkManager.NO_RESPONSE_THRESHOLD_MS = 60_000;
-            this.networkManager.lastPongTime = Date.now();
             window.__tenantInitPhase = 'after-socket-connect';
             this._publishTenantE2EHarness();
         }
@@ -788,6 +790,10 @@ class TenantMetaverseApp {
                         .map((m) => m.text),
                 getRoomPresenceOverlaySnapshot: () =>
                     this.roomPresenceOverlay?.getOverlaySnapshot?.() ?? null,
+                getPositionTransportDiagnostics: () =>
+                    this.networkManager?.getPositionTransportDiagnostics?.() ?? null,
+                setPositionSocketFallback: (forced) =>
+                    this.networkManager?.setPositionSocketFallback?.(forced),
                 getCurrentWorldId: () => this.worldManager?.getCurrentWorldId?.() ?? null,
                 fdsSmokeHasEntries: () => Boolean(this.fdsSmokeManager?.hasEntries()),
                 countMeshesNamed: (name) => {

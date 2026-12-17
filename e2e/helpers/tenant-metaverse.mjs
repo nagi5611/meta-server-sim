@@ -181,34 +181,76 @@ export async function gotoTenantMetaverse(page, tenantId = TENANT_ID) {
  * Socket.io 接続完了を待つ
  * @param {import('@playwright/test').Page} page
  */
-export async function waitForSocketConnected(page) {
-    const socketReadyMs = Number(process.env.E2E_SOCKET_READY_MS || 120_000);
-    let stableTicks = 0;
+export async function waitForSocketConnected(page, timeoutMs) {
+    const socketReadyMs = Number(
+        timeoutMs ?? process.env.E2E_SOCKET_READY_MS ?? 120_000,
+    );
+    await expect
+        .poll(async () => page.evaluate(() => Boolean(window.__tenantE2E?.getSocket?.())), {
+            timeout: socketReadyMs,
+        })
+        .toBe(true);
+
+    await page.evaluate(async (waitMs) => {
+        const sock = window.__tenantE2E?.getSocket?.();
+        if (!sock) throw new Error('waitForSocketConnected: socket missing');
+        if (sock.connected) return;
+        await new Promise((resolve, reject) => {
+            const deadline = Date.now() + waitMs;
+            const cleanup = () => {
+                clearInterval(tick);
+                sock.off('connect', onConnect);
+                sock.off('connect_error', onErr);
+            };
+            const onConnect = () => {
+                cleanup();
+                resolve();
+            };
+            const onErr = (err) => {
+                cleanup();
+                reject(err instanceof Error ? err : new Error(String(err)));
+            };
+            const tick = setInterval(() => {
+                if (sock.connected) {
+                    cleanup();
+                    resolve();
+                    return;
+                }
+                if (Date.now() > deadline) {
+                    cleanup();
+                    reject(new Error('socket connect timeout'));
+                }
+            }, 300);
+            sock.on('connect', onConnect);
+            sock.on('connect_error', onErr);
+        });
+    }, socketReadyMs);
+
     await expect
         .poll(
             async () => {
                 try {
-                    const ready = await page.evaluate(() => {
+                    return await page.evaluate(async () => {
                         const e2e = window.__tenantE2E;
-                        const sock = e2e?.getSocket?.();
-                        if (!sock?.connected) return false;
-                        const ping = e2e?.getNetworkManager?.()?.getPingStatus?.();
-                        if (!ping || ping.reconnecting) return false;
-                        if (typeof ping.pingMs !== 'number' || !Number.isFinite(ping.pingMs)) {
-                            return false;
+                        if (!e2e?.getSocket) return false;
+                        const deadline = Date.now() + 4000;
+                        let consecutive = 0;
+                        while (Date.now() < deadline) {
+                            const sock = e2e.getSocket();
+                            const ping = e2e.getNetworkManager?.()?.getPingStatus?.();
+                            if (sock?.connected && !ping?.reconnecting) {
+                                consecutive += 1;
+                                if (consecutive >= 2) return true;
+                            } else {
+                                consecutive = 0;
+                            }
+                            await new Promise((resolve) => setTimeout(resolve, 350));
                         }
-                        return true;
-                    });
-                    if (!ready) {
-                        stableTicks = 0;
                         return false;
-                    }
-                    stableTicks += 1;
-                    return stableTicks >= 2;
+                    });
                 } catch (err) {
                     const msg = err instanceof Error ? err.message : String(err);
                     if (msg.includes('Execution context was destroyed')) {
-                        stableTicks = 0;
                         return false;
                     }
                     throw err;
