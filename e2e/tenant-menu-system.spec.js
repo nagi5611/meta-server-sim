@@ -6,6 +6,8 @@ import {
     expectMetaverseReady,
     fetchAdminMetaverseToken,
     gotoTenantMetaverse,
+    openZepSettings,
+    clickZepLegacy,
     installTenantE2EHarness,
     setAdminToken,
     setGuestUsername,
@@ -26,10 +28,12 @@ const MENU_BUTTON_IDS = [
 ];
 
 test.describe('tenant menu — UI (Phase 0–1)', () => {
-    test('menu bar shows all standard buttons', async ({ page }) => {
+    test('ZEP UI shows chrome and legacy menu controls remain wired', async ({ page }) => {
         await gotoTenantMetaverse(page);
+        await expect(page.locator('#zep-ui-root')).toBeVisible();
+        await expect(page.locator('#zep-ui-root .ddock')).toBeVisible();
         for (const id of MENU_BUTTON_IDS) {
-            await expect(page.locator(`#${id}`)).toBeVisible();
+            await expect(page.locator(`#${id}`)).toBeAttached();
         }
         await expect(page.locator('#chat-container')).toBeVisible();
         await expect(page.locator('#emoji-menu')).toBeAttached();
@@ -37,8 +41,7 @@ test.describe('tenant menu — UI (Phase 0–1)', () => {
 
     test('settings modal opens and language can be changed', async ({ page }) => {
         await gotoTenantMetaverse(page);
-        await page.locator('#settings-btn').click();
-        await expect(page.locator('#settings-modal.visible')).toBeVisible();
+        await openZepSettings(page);
 
         const language = page.locator('#language');
         await expect(language).toBeVisible();
@@ -51,7 +54,7 @@ test.describe('tenant menu — UI (Phase 0–1)', () => {
 
     test('help modal opens and closes', async ({ page }) => {
         await gotoTenantMetaverse(page);
-        await page.locator('#help-btn').click();
+        await clickZepLegacy(page, 'help');
         await expect(page.locator('#help-modal')).toHaveClass(/visible/);
         await page.locator('#help-close-btn').click();
         await expect(page.locator('#help-modal.visible')).toHaveCount(0);
@@ -68,7 +71,7 @@ test.describe('tenant menu — UI (Phase 0–1)', () => {
     test('logout modal opens without navigating away', async ({ page }) => {
         await gotoTenantMetaverse(page);
         const urlBefore = page.url();
-        await page.locator('#logout-btn').click();
+        await clickZepLegacy(page, 'exit');
         await expect(page.locator('#logout-modal')).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page).toHaveURL(urlBefore);
@@ -98,7 +101,7 @@ test.describe('tenant menu — chat & stamp (Phase 2)', () => {
             { timeout: 60_000 },
         );
 
-        await pageA.locator('#stamp-btn').click();
+        await clickZepLegacy(pageA, 'stamp');
         await expect(pageA.locator('#emoji-menu.show')).toBeVisible();
         await pageA.locator('#emoji-menu .emoji-btn').first().click();
 

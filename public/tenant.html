@@ -7,7 +7,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/zep-tokens.css">
+    <link rel="stylesheet" href="/css/zep-ui.css">
+    <link rel="stylesheet" href="/css/zep-ui-responsive.css">
+    <link rel="stylesheet" href="/css/zep-tenant-overrides.css">
     <link rel="stylesheet" href="/css/tenant-taiko.css">
     <style>
         .tenant-login-gate {
@@ -120,7 +125,7 @@
     <script src="/js/tenant-plugin-importmap-bootstrap.js"></script>
 </head>
 <body>
-    <div id="tenant-login-gate" class="tenant-login-gate" hidden>
+    <div id="tenant-login-gate" class="tenant-login-gate zep-entry-themed" hidden>
         <div class="tenant-login-gate-panel">
             <h2>入場</h2>
             <label class="tenant-login-label" for="tenant-login-display-name">表示名</label>
@@ -396,7 +401,7 @@
     </div>
 
     <!-- 品質ロッド選択（入室時） -->
-    <div id="rod-selection-modal" aria-hidden="true">
+    <div id="rod-selection-modal" class="zep-entry-themed" aria-hidden="true">
         <div id="rod-selection-modal-content">
             <h3>品質を選択</h3>
             <p class="rod-selection-hint"><span id="rod-selection-world-name"></span> に入室します。端末に合った品質を選んでください。</p>
@@ -769,8 +774,11 @@
         </div>
     </div>
 
+    <div id="zep-ui-root" aria-label="メタバース操作UI"></div>
+
     <canvas id="canvas"></canvas>
 
+    <script type="module" src="/js/tenant-zep-ui-bootstrap.js"></script>
     <script type="module" src="/js/tenant-lobby-entry.js"></script>
     <script type="module" src="/js/tenant-metaverse-app.js"></script>
 </body>

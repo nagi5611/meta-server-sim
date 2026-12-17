@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZEP UI preview</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+    <link rel="stylesheet" href="/css/zep-tokens.css" />
+    <link rel="stylesheet" href="/css/zep-ui.css" />
+    <link rel="stylesheet" href="/css/zep-ui-responsive.css" />
+    <link rel="stylesheet" href="/css/zep-tenant-overrides.css" />
+    <style>
+        body { margin: 0; background: #8cb4d8; }
+        #canvas { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, #7eb0dc 0%, #c5dcc4 100%); }
+    </style>
+</head>
+<body>
+    <div id="zep-ui-root" aria-label="メタバース操作UI"></div>
+    <canvas id="canvas" aria-hidden="true"></canvas>
+
+    <div id="zep-legacy-controls" class="zep-sr-only">
+        <div id="menu-bar">
+            <button type="button" id="mic-btn">mic</button>
+            <button type="button" id="speaker-btn">speaker</button>
+            <button type="button" id="captions-btn">captions</button>
+            <button type="button" id="stamp-btn">stamp</button>
+            <button type="button" id="video-btn">video</button>
+            <button type="button" id="help-btn">help</button>
+            <button type="button" id="restart-world-btn">restart</button>
+            <button type="button" id="settings-btn">settings</button>
+            <button type="button" id="logout-btn">logout</button>
+            <button type="button" id="admin-menu-btn" style="display:none">admin</button>
+        </div>
+    </div>
+
+    <div id="chat-container">
+        <div id="chat-messages">
+            <div class="chat-message"><span class="message-text">プレビュー用チャット</span></div>
+        </div>
+        <div id="chat-input-container">
+            <input id="chat-input" type="text" placeholder="メッセージ" maxlength="200" />
+            <button type="button" id="chat-send-btn">送信</button>
+        </div>
+    </div>
+    <div id="emoji-menu" hidden></div>
+    <div id="player-count" hidden>3</div>
+    <div id="player-list" class="player-list"><div class="player-list-item">Guest A</div></div>
+
+    <div id="mobile-controls" class="mobile-controls">
+        <div id="mobile-camera-drag-layer" class="mobile-camera-drag-layer" aria-hidden="true"></div>
+        <div id="joystick-left-zone" class="joystick-zone joystick-left"></div>
+        <button id="mobile-jump-btn" class="mobile-jump-btn" type="button" aria-label="ジャンプ">ジャンプ</button>
+    </div>
+
+    <div id="settings-modal">
+        <div id="settings-modal-content">
+            <div id="settings-header">
+                <h3>設定</h3>
+                <button type="button" id="settings-close-btn">×</button>
+            </div>
+            <div id="settings-body">
+                <div id="settings-sidebar">
+                    <div class="settings-category active" data-section="general">一般</div>
+                    <div class="settings-category" data-section="audio">音声</div>
+                </div>
+                <div id="settings-content">
+                    <div class="settings-section active" id="general-section">
+                        <label for="language">言語</label>
+                        <select id="language"><option value="ja">日本語</option><option value="en">English</option></select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/js/tenant-zep-ui-bootstrap.js"></script>
+</body>
+</html>

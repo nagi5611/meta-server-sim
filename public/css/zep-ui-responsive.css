@@ -1,0 +1,26 @@
+/* public/css/zep-ui-responsive.css — tenant integration helpers */
+
+.zep-desktop-only {
+    display: none;
+}
+
+.zep-mobile-only {
+    display: block;
+}
+
+@media (min-width: 900px) {
+    .zep-mobile-only {
+        display: none !important;
+    }
+
+    /* モバイル用 display:none を解除し、zep-ui.css の flex レイアウトを維持 */
+    .zep-desktop-only.rail {
+        display: flex !important;
+    }
+
+    .zep-desktop-only.dtop,
+    .zep-desktop-only.ddock,
+    .zep-desktop-only.chat-desk {
+        display: flex !important;
+    }
+}

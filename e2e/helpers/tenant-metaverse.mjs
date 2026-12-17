@@ -280,11 +280,27 @@ export async function fetchAdminMetaverseToken(request) {
  * 設定モーダルを開閉し、オーバーレイが消えてから次 UI 操作へ進む
  * @param {import('@playwright/test').Page} page
  */
-export async function exerciseSettingsModalSmoke(page) {
-    const settingsBtn = page.locator('#settings-btn');
-    await expect(settingsBtn).toBeVisible();
-    await settingsBtn.click();
+/**
+ * ZEP 操作 UI 経由で設定シートを開く
+ * @param {import('@playwright/test').Page} page
+ */
+export async function openZepSettings(page) {
+    await expect(page.locator('#zep-ui-root')).toBeVisible();
+    await clickZepLegacy(page, 'settings');
     await expect(page.locator('#settings-modal.visible')).toBeVisible();
+}
+
+/**
+ * ZEP chrome からレガシー操作を起動
+ * @param {import('@playwright/test').Page} page
+ * @param {string} key data-zep-legacy 値
+ */
+export async function clickZepLegacy(page, key) {
+    await page.locator(`#zep-ui-root [data-zep-legacy="${key}"]`).first().click();
+}
+
+export async function exerciseSettingsModalSmoke(page) {
+    await openZepSettings(page);
     await page.locator('#settings-close-btn').click();
     await expect(page.locator('#settings-modal.visible')).toHaveCount(0, { timeout: 15_000 });
 }
@@ -294,11 +310,11 @@ export async function exerciseSettingsModalSmoke(page) {
  * @param {import('@playwright/test').Page} page
  */
 export async function openStampMenu(page) {
-    const stampBtn = page.locator('#stamp-btn');
+    const stampBtn = page.locator('#zep-ui-root [data-zep-legacy="stamp"]').first();
     const openMenu = page.locator('#emoji-menu.show');
 
+    await expect(page.locator('#zep-ui-root')).toBeVisible();
     await expect(stampBtn).toBeVisible();
-    await expect(stampBtn).toBeEnabled();
 
     await expect
         .poll(
