@@ -49,6 +49,7 @@ import { registerPlatformLobbyRoutes } from './lib/platform-lobby-routes.js';
 import { registerPlatformShareJoinRoutes } from './lib/platform-share-join-routes.js';
 import { registerPlatformLobbyServiceRoutes } from './lib/platform-lobby-service-routes.js';
 import { registerPlatformLobbyAuthRoutes } from './lib/platform-lobby-auth-routes.js';
+import { registerPlatformAvatarCatalogPublicRoutes } from './lib/platform-avatar-catalog-routes.js';
 import { ensureLobbyCatalogSeeded } from './lib/platform-lobby-bootstrap.js';
 
 import { initPlatformRuntime } from './lib/platform-runtime.js';
@@ -162,6 +163,7 @@ if (requireSecureHttp) {
 
 registerPlatformLobbyServiceRoutes(app);
 registerPlatformLobbyAuthRoutes(app);
+registerPlatformAvatarCatalogPublicRoutes(app);
 registerPlatformAdmin(app, { staticDir: STATIC_DIR });
 
 initTenantPluginsPlatform();

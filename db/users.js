@@ -138,12 +138,14 @@ const STUDENT_LOGIN_SELECT = `SELECT id, username, password_hash, display_name,
                         COALESCE(banned, 0) AS banned, ban_expires_at,
                         COALESCE(lobby_role, 'user') AS lobby_role,
                         COALESCE(email, '') AS email, COALESCE(avatar_url, '') AS avatar_url,
+                        COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id,
                         COALESCE(google_sub, '') AS google_sub FROM students`;
 
 const TEACHER_LOGIN_SELECT = `SELECT id, username, password_hash, display_name,
                         COALESCE(banned, 0) AS banned, ban_expires_at,
                         COALESCE(lobby_role, 'user') AS lobby_role,
                         COALESCE(email, '') AS email, COALESCE(avatar_url, '') AS avatar_url,
+                        COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id,
                         COALESCE(google_sub, '') AS google_sub FROM teachers`;
 
 function mapVerifiedUserRow(row, kind, overrides = {}) {
@@ -164,6 +166,7 @@ function mapVerifiedUserRow(row, kind, overrides = {}) {
         lobbyRole: String(row.lobby_role || 'user'),
         email: String(row.email || ''),
         avatarUrl: String(row.avatar_url || ''),
+        selectedCatalogEntryId: String(row.selected_catalog_entry_id || ''),
         kind,
     };
 }
@@ -618,7 +621,8 @@ export async function getLobbyUserByKindId(kind, id) {
         async () => {
             const table = kind === 'teacher' ? 'teachers' : 'students';
             const row = await d1First(
-                `SELECT id, username, display_name, banned, ban_expires_at, lobby_role, email, avatar_url
+                `SELECT id, username, display_name, banned, ban_expires_at, lobby_role, email, avatar_url,
+                        COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id
                  FROM ${table} WHERE id = ?`,
                 [id],
             );
@@ -740,15 +744,25 @@ export async function updateTeacher(id, fields) {
     );
 }
 
-async function updateStudentD1(id, { username, displayName, avatarUrl, password } = {}) {
+async function updateStudentD1(
+    id,
+    { username, displayName, avatarUrl, selectedCatalogEntryId, password } = {},
+) {
     const bcrypt = await import('bcryptjs');
     const { validateUserPassword } = await import('../lib/password-policy.js');
-    const row = await d1First('SELECT id, username, display_name, avatar_url FROM students WHERE id = ?', [id]);
+    const row = await d1First(
+        'SELECT id, username, display_name, avatar_url, selected_catalog_entry_id FROM students WHERE id = ?',
+        [id],
+    );
     if (!row) return null;
     const u = username !== undefined ? String(username).trim() : String(row.username);
     const d = displayName !== undefined ? String(displayName).trim() : String(row.display_name);
     const av =
         avatarUrl !== undefined ? String(avatarUrl || '').trim() : String(row.avatar_url || '');
+    const catId =
+        selectedCatalogEntryId !== undefined
+            ? String(selectedCatalogEntryId || '').trim()
+            : String(row.selected_catalog_entry_id || '');
     if (password !== undefined && password !== null && String(password).length > 0) {
         const check = validateUserPassword(password);
         if (!check.ok) {
@@ -758,29 +772,37 @@ async function updateStudentD1(id, { username, displayName, avatarUrl, password 
         }
         const hash = bcrypt.default.hashSync(password, 10);
         await d1Run(
-            'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, password_hash = ? WHERE id = ?',
-            [u, d, av, hash, id]
+            'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ?, password_hash = ? WHERE id = ?',
+            [u, d, av, catId, hash, id],
         );
     } else {
-        await d1Run('UPDATE students SET username = ?, display_name = ?, avatar_url = ? WHERE id = ?', [
-            u,
-            d,
-            av,
-            id,
-        ]);
+        await d1Run(
+            'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ? WHERE id = ?',
+            [u, d, av, catId, id],
+        );
     }
-    return { id, username: u, displayName: d, avatarUrl: av };
+    return { id, username: u, displayName: d, avatarUrl: av, selectedCatalogEntryId: catId };
 }
 
-async function updateTeacherD1(id, { username, displayName, avatarUrl, password } = {}) {
+async function updateTeacherD1(
+    id,
+    { username, displayName, avatarUrl, selectedCatalogEntryId, password } = {},
+) {
     const bcrypt = await import('bcryptjs');
     const { validateUserPassword } = await import('../lib/password-policy.js');
-    const row = await d1First('SELECT id, username, display_name, avatar_url FROM teachers WHERE id = ?', [id]);
+    const row = await d1First(
+        'SELECT id, username, display_name, avatar_url, selected_catalog_entry_id FROM teachers WHERE id = ?',
+        [id],
+    );
     if (!row) return null;
     const u = username !== undefined ? String(username).trim() : String(row.username);
     const d = displayName !== undefined ? String(displayName).trim() : String(row.display_name);
     const av =
         avatarUrl !== undefined ? String(avatarUrl || '').trim() : String(row.avatar_url || '');
+    const catId =
+        selectedCatalogEntryId !== undefined
+            ? String(selectedCatalogEntryId || '').trim()
+            : String(row.selected_catalog_entry_id || '');
     if (password !== undefined && password !== null && String(password).length > 0) {
         const check = validateUserPassword(password);
         if (!check.ok) {
@@ -790,18 +812,16 @@ async function updateTeacherD1(id, { username, displayName, avatarUrl, password 
         }
         const hash = bcrypt.default.hashSync(password, 10);
         await d1Run(
-            'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, password_hash = ? WHERE id = ?',
-            [u, d, av, hash, id]
+            'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ?, password_hash = ? WHERE id = ?',
+            [u, d, av, catId, hash, id],
         );
     } else {
-        await d1Run('UPDATE teachers SET username = ?, display_name = ?, avatar_url = ? WHERE id = ?', [
-            u,
-            d,
-            av,
-            id,
-        ]);
+        await d1Run(
+            'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ? WHERE id = ?',
+            [u, d, av, catId, id],
+        );
     }
-    return { id, username: u, displayName: d, avatarUrl: av };
+    return { id, username: u, displayName: d, avatarUrl: av, selectedCatalogEntryId: catId };
 }
 
 export async function deleteStudent(id) {

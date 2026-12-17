@@ -57,12 +57,16 @@ function json(data, status = 200, extraHeaders = {}) {
  */
 function toPublicUser(simUser, roleOverride) {
     const avatarUrl = String(simUser.avatarUrl || '').trim();
+    const selectedCatalogEntryId = String(
+        simUser.selectedCatalogEntryId || simUser.selected_catalog_entry_id || '',
+    ).trim();
     const out = {
         name: simUser.displayName,
         handle: `@${simUser.username}`,
         role: roleOverride || simUser.role || 'member',
     };
     if (avatarUrl) out.avatarUrl = avatarUrl;
+    if (selectedCatalogEntryId) out.selectedCatalogEntryId = selectedCatalogEntryId;
     return out;
 }
 
@@ -162,10 +166,13 @@ export async function handlePublicAuth(request, env) {
         const session = await getPublicSession(request, env);
         if (!session) return json({ user: null });
         let role = String(session.role || 'member');
+        /** @type {Record<string, unknown> | null} */
+        let simProfile = null;
         const refMatch = /^((?:student|teacher))-(\d+)$/.exec(String(session.sub || ''));
         if (refMatch) {
             const sim = await fetchSim(env, `/service/users/${refMatch[1]}/${refMatch[2]}`);
             if (sim.ok && sim.data) {
+                simProfile = sim.data;
                 if (sim.data.banned) {
                     return json({ user: null, banned: true, message: 'banned' });
                 }
@@ -187,7 +194,38 @@ export async function handlePublicAuth(request, env) {
             role,
         };
         if (avatarUrl) user.avatarUrl = avatarUrl;
+        const selectedCatalogEntryId = String(simProfile?.selectedCatalogEntryId || '').trim();
+        if (selectedCatalogEntryId) user.selectedCatalogEntryId = selectedCatalogEntryId;
         return json({ user });
+    }
+
+    if (url.pathname === '/api/avatar-catalog' && request.method === 'GET') {
+        const sim = await fetchSim(env, '/service/lobby/avatar-catalog');
+        return json(sim.data || { error: 'catalog_unavailable' }, sim.status || (sim.ok ? 200 : 502));
+    }
+
+    if (url.pathname === '/api/auth/profile/catalog-avatar' && request.method === 'PATCH') {
+        const session = await getPublicSession(request, env);
+        if (!session?.sub) return json({ error: 'unauthorized' }, 401);
+        const body = await request.json().catch(() => ({}));
+        const selectedCatalogEntryId =
+            body?.selectedCatalogEntryId !== undefined
+                ? String(body.selectedCatalogEntryId || '').trim()
+                : undefined;
+        if (selectedCatalogEntryId === undefined) {
+            return json({ error: 'selected_catalog_entry_id_required' }, 400);
+        }
+        const sim = await fetchSim(env, '/service/lobby/user-profile', {
+            method: 'PATCH',
+            body: { userRef: session.sub, selectedCatalogEntryId },
+        });
+        if (!sim.ok) return json(sim.data || { error: 'profile_update_failed' }, sim.status || 400);
+        const simUser = sim.data?.user;
+        if (!simUser) return json({ error: 'profile_update_failed' }, 500);
+        return json({
+            ok: true,
+            selectedCatalogEntryId: String(simUser.selectedCatalogEntryId || ''),
+        });
     }
 
     if (url.pathname === '/api/auth/logout' && request.method === 'POST') {

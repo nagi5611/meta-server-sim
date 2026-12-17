@@ -98,7 +98,11 @@ let favoriteWorldIds = new Set();
 /** @type {string | null} */
 let openCardMenuId = null;
 const FAVORITES_LS_KEY = 'mnm.favorites';
+const CATALOG_LS_KEY = 'mnm.catalogEntryId';
 let catalogBanned = false;
+/** @type {Array<{ id: string, name: string, thumbnailUrl?: string | null }>} */
+let avatarCatalogEntries = [];
+let selectedCatalogEntryId = String(localStorage.getItem(CATALOG_LS_KEY) || '').trim();
 /** @type {Record<string, unknown> | null} */
 let selected = null;
 let toastTimer = null;
@@ -600,6 +604,8 @@ function openJoin(world) {
     displayInput.classList.remove('bad');
     setJoinMsg('');
 
+    void loadAvatarCatalog();
+
     joinScrim.hidden = false;
     joinScrim.classList.add('on');
     setTimeout(() => displayInput.focus(), 80);
@@ -630,6 +636,108 @@ function mapJoinApiError(data) {
     return null;
 }
 
+function getActiveCatalogEntryId() {
+    return String(selectedCatalogEntryId || '').trim();
+}
+
+function setJoinAvatarGalleryMsg(text) {
+    const el = $('#joinAvatarGalleryMsg');
+    if (el) el.textContent = text || '';
+}
+
+function paintJoinAvatarGallery() {
+    const block = $('#joinAvatarGalleryBlock');
+    const list = $('#joinAvatarGallery');
+    if (!block || !list) return;
+    if (!avatarCatalogEntries.length) {
+        block.hidden = true;
+        list.replaceChildren();
+        return;
+    }
+    block.hidden = false;
+    list.replaceChildren();
+    const active = getActiveCatalogEntryId();
+    for (const entry of avatarCatalogEntries) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'avatar-gallery__item';
+        btn.setAttribute('role', 'option');
+        btn.dataset.entryId = entry.id;
+        btn.title = entry.name;
+        if (entry.id === active) {
+            btn.classList.add('is-selected');
+            btn.setAttribute('aria-selected', 'true');
+        } else {
+            btn.setAttribute('aria-selected', 'false');
+        }
+        if (entry.thumbnailUrl) {
+            const img = document.createElement('img');
+            img.className = 'avatar-gallery__thumb';
+            img.src = String(entry.thumbnailUrl);
+            img.alt = '';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            btn.appendChild(img);
+        } else {
+            const ph = document.createElement('span');
+            ph.className = 'avatar-gallery__thumb avatar-gallery__thumb--empty';
+            ph.textContent = 'V';
+            btn.appendChild(ph);
+        }
+        const cap = document.createElement('span');
+        cap.textContent = entry.name;
+        btn.appendChild(cap);
+        btn.addEventListener('click', () => {
+            void selectCatalogEntry(entry.id);
+        });
+        list.appendChild(btn);
+    }
+}
+
+async function selectCatalogEntry(entryId) {
+    const id = String(entryId || '').trim();
+    selectedCatalogEntryId = id;
+    if (id) localStorage.setItem(CATALOG_LS_KEY, id);
+    else localStorage.removeItem(CATALOG_LS_KEY);
+    paintJoinAvatarGallery();
+    setJoinAvatarGalleryMsg('');
+    if (!authState.user) return;
+    try {
+        const res = await fetch('/api/auth/profile/catalog-avatar', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ selectedCatalogEntryId: id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            setJoinAvatarGalleryMsg(data?.error || '保存に失敗しました');
+        }
+    } catch {
+        setJoinAvatarGalleryMsg('保存に失敗しました');
+    }
+}
+
+async function loadAvatarCatalog() {
+    try {
+        const res = await fetch('/api/avatar-catalog', { credentials: 'include' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            avatarCatalogEntries = [];
+            return;
+        }
+        avatarCatalogEntries = Array.isArray(data.entries) ? data.entries : [];
+        const active = getActiveCatalogEntryId();
+        if (active && !avatarCatalogEntries.some((e) => e.id === active)) {
+            selectedCatalogEntryId = '';
+            localStorage.removeItem(CATALOG_LS_KEY);
+        }
+        paintJoinAvatarGallery();
+    } catch {
+        avatarCatalogEntries = [];
+    }
+}
+
 function setJoinGoPending(pending) {
     const btn = $('#join-go');
     if (!btn) return;
@@ -645,7 +753,11 @@ async function navigateToWorld(world, displayName) {
             method: 'POST',
             credentials: 'include',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ worldId: world.id, displayName }),
+            body: JSON.stringify({
+                worldId: world.id,
+                displayName,
+                ...(getActiveCatalogEntryId() ? { catalogEntryId: getActiveCatalogEntryId() } : {}),
+            }),
         });
         data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.error === 'banned') {
@@ -679,6 +791,13 @@ async function navigateToWorld(world, displayName) {
     const socketJoin = data?.socketJoinToken;
     if (socketJoin) {
         url.searchParams.set('join', String(socketJoin));
+    }
+    const tenantAvatarId = data?.tenantAvatarId;
+    if (getActiveCatalogEntryId() || tenantAvatarId) {
+        url.searchParams.set('fromLobby', '1');
+    }
+    if (tenantAvatarId) {
+        url.searchParams.set('avatarId', String(tenantAvatarId));
     }
     localStorage.setItem('mnm.name', displayName);
     localStorage.setItem('lobbyDisplayName', displayName);
@@ -1108,11 +1227,17 @@ function signIn(user, opts = {}) {
         user?.avatarUrl !== undefined
             ? String(user.avatarUrl || '')
             : authState.user?.avatarUrl || '';
+    const catalogId = String(user?.selectedCatalogEntryId || '').trim();
+    if (catalogId) {
+        selectedCatalogEntryId = catalogId;
+        localStorage.setItem(CATALOG_LS_KEY, catalogId);
+    }
     authState.user = {
         name,
         handle,
         role: user?.role || 'member',
         ...(avatarUrl ? { avatarUrl } : {}),
+        ...(catalogId ? { selectedCatalogEntryId: catalogId } : {}),
     };
     saveAuthState();
     renderAuthHeader();

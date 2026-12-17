@@ -1090,6 +1090,10 @@
       ${auditBlock}
       <div class="set-row"><h3>パスワード再設定メール</h3><div>
         <p>Resend で再設定リンクを送信します。sim の <code>RESEND_API_KEY</code> と <code>RESEND_FROM_EMAIL</code>、任意で <code>LOBBY_PASSWORD_RESET_URL</code> を設定してください。</p></div></div>
+      <div class="set-row"><h3>3Dアバター（CC0）カタログ</h3><div>
+        <p>ロビー公開ギャラリー用の CC0 VRM 一覧の同期・有効化は <strong>Platform Sim 管理画面</strong>（Basic 認証）で行います。
+        <code>POST /admin/lobby/avatar-catalog/sync</code> で upstream を取り込み、
+        <code>PATCH /admin/lobby/avatar-catalog/:entryId</code> で <code>enabled</code> を切り替えます。</p></div></div>
     </div>`;
   }
 
