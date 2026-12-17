@@ -63,6 +63,8 @@ function toPublicUser(simUser, roleOverride) {
         role: roleOverride || simUser.role || 'member',
     };
     if (avatarUrl) out.avatarUrl = avatarUrl;
+    const catalogId = String(simUser.selectedCatalogEntryId || '').trim();
+    if (catalogId) out.selectedCatalogEntryId = catalogId;
     return out;
 }
 
@@ -215,6 +217,27 @@ export async function handlePublicAuth(request, env) {
         if (!secret) return json({ error: 'jwt_not_configured' }, 503);
         const issued = await issueSessionResponse(session, user, secret);
         return json({ ok: true, avatarUrl, user: issued.user }, 200, { 'set-cookie': issued.cookie });
+    }
+
+    if (url.pathname === '/api/auth/avatar-catalog' && request.method === 'PATCH') {
+        const session = await getPublicSession(request, env);
+        if (!session?.sub) return json({ error: 'unauthorized' }, 401);
+        const body = await request.json();
+        const selectedCatalogEntryId = String(body?.selectedCatalogEntryId || body?.catalogEntryId || '').trim();
+        const sim = await fetchSim(env, '/service/lobby/user-profile', {
+            method: 'PATCH',
+            body: {
+                userRef: session.sub,
+                selectedCatalogEntryId,
+            },
+        });
+        if (!sim.ok) return json(sim.data || { error: 'profile_update_failed' }, sim.status || 400);
+        const user = sim.data?.user;
+        if (!user) return json({ error: 'profile_update_failed' }, 500);
+        const secret = String(env.LOBBY_JWT_SECRET || '').trim();
+        if (!secret) return json({ error: 'jwt_not_configured' }, 503);
+        const issued = await issueSessionResponse(session, user, secret);
+        return json({ ok: true, user: issued.user }, 200, { 'set-cookie': issued.cookie });
     }
 
     if (url.pathname === '/api/auth/profile' && request.method === 'PATCH') {

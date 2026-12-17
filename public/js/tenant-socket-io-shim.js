@@ -25,6 +25,25 @@ function getSocketJoinTokenFromUrlOrStorage() {
 }
 
 /**
+ * ロビー参加直後の ?avatarId= を localStorage へ反映
+ */
+function syncLobbyAvatarIdFromUrl() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const avatarId = String(params.get('avatarId') || '').trim();
+        if (!avatarId) return;
+        const tenantBase = getTenantBase();
+        const tenantId = tenantBase ? tenantBase.replace(/^\//, '') : '';
+        if (!tenantId) return;
+        localStorage.setItem(`metaverseAvatarId:${tenantId}`, avatarId);
+    } catch {
+        /* ignore */
+    }
+}
+
+syncLobbyAvatarIdFromUrl();
+
+/**
  * 再接続時にサーバーが旧ソケットを掃除するための永続 ID
  * @returns {string | null}
  */

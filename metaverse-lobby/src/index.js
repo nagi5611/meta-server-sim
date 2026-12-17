@@ -13,6 +13,7 @@ import { normalizeRegistryMetaverseList } from './lobby-registry-urls.js';
 import { isLobbyEntryUrlAllowed } from './lobby-entry-url-policy.js';
 import { pollStatus } from './lobby-poll-status.js';
 import { maybeNotifyZeroAdminKeys } from './admin-key-zero-warning.js';
+import { fetchSim } from './sim-client.js';
 
 export { LobbyPoller };
 
@@ -99,6 +100,12 @@ async function handleApi(request, env) {
 
     const joinByCodeRes = await handleJoinByCodeRequest(request, env);
     if (joinByCodeRes) return joinByCodeRes;
+
+    if (url.pathname === '/api/avatar-catalog' && request.method === 'GET') {
+        const sim = await fetchSim(env, '/api/lobby/avatar-catalog');
+        if (!sim.ok) return json(sim.data || { error: 'catalog_unavailable' }, sim.status || 502);
+        return json(sim.data, 200, { 'cache-control': 'public, max-age=60' });
+    }
 
     const joinWorldRes = await handleJoinWorldRequest(request, env);
     if (joinWorldRes) return joinWorldRes;

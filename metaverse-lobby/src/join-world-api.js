@@ -74,6 +74,7 @@ export async function handleJoinWorldRequest(request, env) {
     const worldId = String(body?.worldId || '').trim();
     const joinCode = normalizeJoinCode(body?.joinCode);
     const displayName = String(body?.displayName || session?.displayName || '').trim();
+    const catalogEntryId = String(body?.catalogEntryId || body?.catalog_entry_id || '').trim();
 
     if (!worldId && joinCode.length < 6) return json({ error: 'world_id_or_code_required' }, 400);
     if (displayName.length > 64) return json({ error: 'name_too_long', maxLength: 64 }, 400);
@@ -107,6 +108,22 @@ export async function handleJoinWorldRequest(request, env) {
     const world = mapPublicWorld(hit, live);
     if (world.status === 'maint') return json({ error: 'maintenance', world }, 503);
 
+    let tenantAvatarId = null;
+    let prepareError = null;
+    const tenantId = hit.tenantId != null ? String(hit.tenantId).trim() : '';
+    if (tenantId && catalogEntryId) {
+        const prep = await fetchSim(env, '/service/lobby/prepare-tenant-avatar', {
+            method: 'POST',
+            body: { tenantId, catalogEntryId },
+        });
+        if (prep.ok && prep.data?.tenantAvatarId) {
+            tenantAvatarId = String(prep.data.tenantAvatarId);
+        } else {
+            prepareError = prep.data?.error || 'prepare_tenant_avatar_failed';
+            return json({ error: prepareError, status: prep.status }, prep.status >= 400 ? prep.status : 502);
+        }
+    }
+
     const db = env.LOBBY_DB;
     if (db) {
         await insertJoinEvent(db, {
@@ -118,12 +135,15 @@ export async function handleJoinWorldRequest(request, env) {
             joined_at: new Date().toISOString(),
             left_at: null,
             ok: true,
-            meta: { via: 'join-world' },
+            meta: {
+                via: 'join-world',
+                catalogEntryId: catalogEntryId || null,
+                tenantAvatarId,
+            },
         });
     }
 
     let socketJoinToken = null;
-    const tenantId = hit.tenantId != null ? String(hit.tenantId).trim() : '';
     if (tenantId) {
         const simRes = await fetchSim(env, '/service/lobby/socket-join-token', {
             method: 'POST',
@@ -140,5 +160,7 @@ export async function handleJoinWorldRequest(request, env) {
         entryUrl: world.entryUrl,
         userRef: session?.sub || null,
         socketJoinToken,
+        tenantAvatarId,
+        catalogEntryId: catalogEntryId || null,
     });
 }

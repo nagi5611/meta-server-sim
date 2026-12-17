@@ -15,4 +15,17 @@ test.describe('tenant login avatar gate', () => {
         });
         expect(active.path || active.glbPath).toMatch(/^avatars\//);
     });
+
+    test('fromLobby query sets avatar id without opening gate', async ({ page }) => {
+        const fakeId = 'a2222222-2222-4222-8222-222222222222';
+        await page.goto(`/P-01/?fromLobby=1&avatarId=${fakeId}&displayName=LobbyJoin`, {
+            waitUntil: 'domcontentloaded',
+        });
+        const gateHidden = await page.locator('#tenant-login-gate').isHidden();
+        expect(gateHidden).toBe(true);
+        const stored = await page.evaluate(() => localStorage.getItem('metaverseAvatarId:P-01'));
+        expect(stored).toBe(fakeId);
+        const storedName = await page.evaluate(() => localStorage.getItem('username'));
+        expect(storedName).toBe('LobbyJoin');
+    });
 });

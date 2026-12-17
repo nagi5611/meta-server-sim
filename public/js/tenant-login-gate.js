@@ -9,6 +9,20 @@ export async function runTenantLoginGate() {
     const gate = document.getElementById('tenant-login-gate');
     if (!tenantId || !gate) return;
 
+    const lsNameKey = 'username';
+    const lsAvatarKey = `metaverseAvatarId:${tenantId}`;
+    const params = new URLSearchParams(window.location.search);
+    const fromLobby = params.get('fromLobby') === '1';
+    const queryAvatarId = String(params.get('avatarId') || '').trim();
+    const queryDisplayName = String(params.get('displayName') || '').trim();
+    if (fromLobby && queryAvatarId) {
+        localStorage.setItem(lsAvatarKey, queryAvatarId);
+        if (queryDisplayName) localStorage.setItem(lsNameKey, queryDisplayName);
+        gate.hidden = true;
+        document.body.classList.remove('tenant-login-gate-open');
+        return;
+    }
+
     const apiBase = `/${encodeURIComponent(tenantId)}/api`;
     let avatars = [];
     try {
@@ -23,9 +37,6 @@ export async function runTenantLoginGate() {
     const nameInput = document.getElementById('tenant-login-display-name');
     const avatarSelect = document.getElementById('tenant-login-avatar-select');
     const enterBtn = document.getElementById('tenant-login-enter-btn');
-
-    const lsNameKey = 'username';
-    const lsAvatarKey = `metaverseAvatarId:${tenantId}`;
 
     if (nameInput) {
         nameInput.value = localStorage.getItem(lsNameKey) || '';
