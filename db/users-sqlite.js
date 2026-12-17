@@ -213,7 +213,7 @@ function findStudentLoginRowSqlite(login) {
     if (!key) return null;
     const byUser = requireDb()
         .prepare(
-            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM students WHERE username = ?',
+            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM students WHERE username = ?`,
         )
         .get(key);
     if (byUser) return byUser;
@@ -231,7 +231,7 @@ function findTeacherLoginRowSqlite(login) {
     if (!key) return null;
     const byUser = requireDb()
         .prepare(
-            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM teachers WHERE username = ?',
+            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM teachers WHERE username = ?`,
         )
         .get(key);
     if (byUser) return byUser;
