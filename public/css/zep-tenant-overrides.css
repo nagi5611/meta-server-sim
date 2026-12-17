@@ -69,10 +69,156 @@ body.zep-ui-enabled #chat-container.zep-chat-mounted {
     pointer-events: auto;
 }
 
-body.zep-ui-enabled #chat-container #chat-messages {
+body.zep-ui-enabled #chat-container.zep-chat-mounted #chat-header {
+    display: none;
+}
+
+body.zep-ui-enabled #chat-container #chat-messages.zep-msglist {
     flex: 1;
     min-height: 120px;
     max-height: none;
+    overflow-y: auto;
+    padding: 10px 12px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    scrollbar-width: thin;
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .chat-message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    max-width: 100%;
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .chat-message.my-message {
+    align-items: flex-end;
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .message-header {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-40, rgba(39, 38, 46, 0.64));
+    line-height: 1.4;
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .message-text {
+    display: inline-block;
+    max-width: 100%;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid rgba(39, 38, 46, 0.08);
+    box-shadow: 0 1px 2px rgba(42, 39, 65, 0.05);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--ink, #27262e);
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .chat-message.my-message .message-text {
+    background: var(--primary-bg, #f0edff);
+    border-color: rgba(103, 88, 255, 0.16);
+}
+
+body.zep-ui-enabled #chat-messages.zep-msglist .system-message .message-text {
+    background: var(--grey-100, #f4f5f8);
+    border-style: dashed;
+    font-size: 12px;
+}
+
+body.zep-ui-enabled #zep-mobile-input-mount #chat-input-container {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: flex-end;
+    gap: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    padding: 0;
+}
+
+body.zep-ui-enabled #zep-mobile-input-mount #chat-send-btn {
+    display: none;
+}
+
+body.zep-ui-enabled #zep-mobile-input-mount .zep-chat-input,
+body.zep-ui-enabled #zep-mobile-input-mount #chat-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    max-height: 88px;
+    resize: none;
+    overflow-y: auto;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #dfe3ea;
+    background: #fff;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink, #27262e);
+    outline: none;
+    scrollbar-width: none;
+    font-family: inherit;
+}
+
+body.zep-ui-enabled #zep-mobile-input-mount .zep-chat-input:focus,
+body.zep-ui-enabled #zep-mobile-input-mount #chat-input:focus {
+    border-color: var(--primary, #6758ff);
+    box-shadow: 0 0 0 3px rgba(103, 88, 255, 0.12);
+}
+
+body.zep-ui-enabled #zep-chat-desk-mount #chat-input-container {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--line, #e9eaf0);
+    background: #fff;
+    margin-top: 0;
+}
+
+body.zep-ui-enabled #zep-chat-desk-mount .zep-chat-input,
+body.zep-ui-enabled #zep-chat-desk-mount #chat-input {
+    flex: 1;
+    min-height: 32px;
+    max-height: 120px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #dfe3ea;
+    font-size: 13px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+body.zep-ui-enabled #zep-chat-desk-mount #chat-send-btn {
+    width: 36px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: var(--primary-bg, #f0edff);
+    color: var(--primary, #6758ff);
+    display: grid;
+    place-items: center;
+    flex: none;
+    cursor: pointer;
+}
+
+body.zep-ui-enabled .chat-sheet #zep-chat-sheet-mount {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.zep-ui-enabled .chat-sheet #chat-container.zep-chat-mounted {
+    flex: 1;
+    min-height: 200px;
 }
 
 @media (min-width: 900px) {
@@ -124,15 +270,58 @@ body.zep-pro-mode #zep-ui-root .ddock {
     padding: 2px 8px;
 }
 
-body.zep-ui-enabled #mobile-controls {
-    z-index: 105;
+/* モバイル移動 UI（ZEP .joystick / .jump、レガシー ID は維持） */
+body.zep-ui-enabled #zep-ui-root .zep-mobile-controls-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 26;
     pointer-events: none;
 }
 
-body.zep-ui-enabled #mobile-controls .mobile-jump-btn,
-body.zep-ui-enabled #mobile-controls .mobile-interact-btn,
-body.zep-ui-enabled #mobile-controls .joystick-zone {
+body.zep-ui-enabled #zep-ui-root #mobile-controls .mobile-camera-drag-layer {
     pointer-events: auto;
+}
+
+body.zep-ui-enabled #zep-ui-root #joystick-left-zone.joystick-zone {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+}
+
+body.zep-ui-enabled #zep-ui-root #joystick-left-zone .zep-joystick-knob {
+    pointer-events: none;
+}
+
+body.zep-ui-enabled #zep-ui-root #mobile-jump-btn.jump {
+    pointer-events: auto;
+    font-size: 0;
+    line-height: 0;
+}
+
+body.zep-ui-enabled #zep-ui-root #mobile-interact-btn.zep-mobile-interact {
+    position: absolute;
+    right: 18px;
+    bottom: 160px;
+    z-index: 26;
+    pointer-events: auto;
+    border-radius: 999px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--line, #e9eaf0);
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(20, 18, 40, 0.12);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+@media (min-width: 900px) {
+    body.zep-ui-enabled #zep-ui-root .zep-mobile-controls-layer {
+        display: none !important;
+    }
 }
 
 body.zep-pro-mode #zep-ui-root .rail,

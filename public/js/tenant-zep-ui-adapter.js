@@ -9,6 +9,7 @@ import {
     closeZepSheet,
 } from './tenant-zep-ui-shell.js';
 import { initZepChatReactions } from './tenant-zep-ui-reactions.js';
+import { renderZepIcon } from './zep-icons.js';
 
 const LEGACY_MAP = {
     mic: 'mic-btn',
@@ -30,6 +31,7 @@ const LEGACY_MAP = {
 export function initTenantZepUiAdapter() {
     initZepUiShell();
     wrapLegacyControls();
+    mountMobileZepControls();
     mountChatUi();
     wireLegacyButtons();
     wireSettingsOpen();
@@ -59,9 +61,82 @@ function wrapLegacyControls() {
     });
 }
 
-function mountChatUi() {
-    const chat = document.getElementById('chat-container');
+/**
+ * モバイル用スティック／ジャンプを ZEP chrome 内に載せ、見た目クラスを付与する。
+ */
+function mountMobileZepControls() {
+    const app = document.querySelector('#zep-ui-root .app');
+    const mobileRoot = document.getElementById('mobile-controls');
+    if (!app || !mobileRoot) {
+        return;
+    }
+    if (mobileRoot.parentElement !== app) {
+        app.appendChild(mobileRoot);
+    }
+    mobileRoot.classList.add('zep-mobile-controls-layer');
+
+    const zone = document.getElementById('joystick-left-zone');
+    if (zone && !zone.closest('.joystick')) {
+        const ring = document.createElement('div');
+        ring.className = 'joystick';
+        ring.setAttribute('role', 'application');
+        ring.setAttribute('aria-label', '移動スティック');
+        zone.parentElement?.insertBefore(ring, zone);
+        ring.appendChild(zone);
+        let knob = zone.querySelector('.knob');
+        if (!knob) {
+            knob = document.createElement('span');
+            knob.className = 'knob zep-joystick-knob';
+            knob.setAttribute('aria-hidden', 'true');
+            zone.appendChild(knob);
+        }
+    }
+
+    const jumpBtn = document.getElementById('mobile-jump-btn');
+    if (jumpBtn && !jumpBtn.classList.contains('jump')) {
+        jumpBtn.classList.add('jump');
+        const label = jumpBtn.textContent?.trim() || 'ジャンプ';
+        jumpBtn.setAttribute('aria-label', jumpBtn.getAttribute('aria-label') || label);
+        jumpBtn.textContent = '';
+        jumpBtn.insertAdjacentHTML('afterbegin', renderZepIcon('jump', 24, ''));
+    }
+
+    const interact = document.getElementById('mobile-interact-btn');
+    if (interact) {
+        interact.classList.add('zep-mobile-interact');
+    }
+}
+
+/**
+ * レガシー input を ZEP chatbar 向け textarea に差し替える（id は維持）。
+ */
+function upgradeChatInputForZep() {
     const input = document.getElementById('chat-input');
+    if (!input || input.tagName === 'TEXTAREA') {
+        return;
+    }
+    const ta = document.createElement('textarea');
+    ta.id = 'chat-input';
+    ta.rows = 1;
+    ta.className = 'zep-chat-input';
+    if (input.maxLength >= 0) {
+        ta.maxLength = input.maxLength;
+    }
+    if (input.placeholder) {
+        ta.placeholder = input.placeholder;
+    }
+    ta.value = input.value;
+    for (const attr of input.attributes) {
+        if (attr.name.startsWith('data-')) {
+            ta.setAttribute(attr.name, attr.value);
+        }
+    }
+    input.replaceWith(ta);
+}
+
+function mountChatUi() {
+    upgradeChatInputForZep();
+    const chat = document.getElementById('chat-container');
     const sendBtn = document.getElementById('chat-send-btn');
     const deskMount = document.getElementById('zep-chat-body-mount');
     const sheetMount = document.getElementById('zep-chat-sheet-mount');
@@ -71,6 +146,8 @@ function mountChatUi() {
         return;
     }
     chat.classList.add('zep-chat-mounted');
+    const messages = document.getElementById('chat-messages');
+    messages?.classList.add('zep-msglist');
 
     const mq = window.matchMedia('(min-width: 900px)');
     const layout = () => {
@@ -95,6 +172,14 @@ function mountChatUi() {
     layout();
 
     document.getElementById('zep-mobile-send')?.addEventListener('click', () => sendBtn?.click());
+
+    const chatInput = document.getElementById('chat-input');
+    chatInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !mq.matches) {
+            e.preventDefault();
+            sendBtn?.click();
+        }
+    });
 }
 
 function wireLegacyButtons() {

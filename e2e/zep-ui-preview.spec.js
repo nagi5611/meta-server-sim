@@ -22,4 +22,14 @@ test.describe('zep ui preview', () => {
         await expect(page.locator('.sheet[data-sheet="menu"].on')).toBeVisible();
         await page.screenshot({ path: '/opt/cursor/artifacts/zep-ui-mobile-menu.png', fullPage: true });
     });
+
+    test('mobile joystick jump and chatbar input', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto('/zep-ui-preview.html');
+        await expect(page.locator('#zep-ui-root .joystick')).toBeVisible();
+        await expect(page.locator('#joystick-left-zone')).toBeAttached();
+        await expect(page.locator('#mobile-jump-btn.jump')).toBeVisible();
+        await expect(page.locator('#zep-mobile-input-mount textarea#chat-input')).toBeVisible();
+        await page.screenshot({ path: '/opt/cursor/artifacts/zep-ui-mobile-stick-chat.png', fullPage: true });
+    });
 });
