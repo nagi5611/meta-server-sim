@@ -1,0 +1,215 @@
+/* public/css/zep-tenant-overrides.css — full-screen metaverse + legacy sr-only */
+
+body.zep-ui-enabled {
+    overflow: hidden;
+}
+
+body.zep-ui-enabled #canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+}
+
+#zep-ui-root {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+}
+
+#zep-ui-root .zep-chrome,
+#zep-ui-root .sheet.on,
+#zep-ui-root .scrim.on,
+#zep-ui-root .chat-desk,
+#zep-ui-root .toast {
+    pointer-events: auto;
+}
+
+#zep-ui-root .app {
+    position: absolute;
+    inset: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#zep-ui-root .stage {
+    pointer-events: none;
+    background: transparent;
+}
+
+#zep-ui-root .stage .word {
+    display: none;
+}
+
+.zep-sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+body.zep-ui-enabled #chat-container.zep-chat-mounted {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: auto;
+}
+
+body.zep-ui-enabled #chat-container #chat-messages {
+    flex: 1;
+    min-height: 120px;
+    max-height: none;
+}
+
+@media (min-width: 900px) {
+    body.zep-ui-enabled #zep-chat-desk-mount.chat-desk {
+        display: flex;
+    }
+}
+
+body.zep-ui-enabled #chat-input-container {
+    margin-top: auto;
+}
+
+.zep-hidden-desk {
+    display: none !important;
+}
+
+body.zep-pro-mode #zep-ui-root .rail,
+body.zep-pro-mode #zep-ui-root .chat-desk,
+body.zep-pro-mode #zep-ui-root .ddock {
+    display: none !important;
+}
+
+#chat-messages .quick-reacts {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+#chat-messages .quick-reacts button {
+    border: none;
+    background: var(--zep-surface-2, #f0f0f0);
+    border-radius: 8px;
+    padding: 2px 6px;
+    cursor: pointer;
+}
+
+#chat-messages .reacts {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+#chat-messages .reacts button {
+    font-size: 12px;
+    border-radius: 999px;
+    border: 1px solid #ddd;
+    background: #fff;
+    padding: 2px 8px;
+}
+
+body.zep-ui-enabled #mobile-controls {
+    z-index: 105;
+    pointer-events: none;
+}
+
+body.zep-ui-enabled #mobile-controls .mobile-jump-btn,
+body.zep-ui-enabled #mobile-controls .mobile-interact-btn,
+body.zep-ui-enabled #mobile-controls .joystick-zone {
+    pointer-events: auto;
+}
+
+body.zep-pro-mode #zep-ui-root .rail,
+body.zep-pro-mode #zep-ui-root .ddock,
+body.zep-pro-mode #zep-ui-root .chat-desk,
+body.zep-pro-mode #zep-ui-root .dtop .pill:not(.zep-pro-keep) {
+    display: none !important;
+}
+
+body.zep-pro-mode #zep-ui-root .zep-pro-settings-fab {
+    display: grid !important;
+}
+
+.zep-entry-themed .tenant-login-gate-panel,
+.zep-entry-themed #rod-selection-modal-content {
+    border-radius: 16px;
+    font-family: "Pretendard Variable", Pretendard, "Noto Sans JP", sans-serif;
+    border: 1px solid var(--line, #e9eaf0);
+    box-shadow: 0 8px 32px rgba(16, 22, 36, 0.12);
+}
+
+.zep-entry-themed .tenant-login-label,
+.zep-entry-themed #rod-selection-modal-content label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--txt, #101622);
+}
+
+.zep-entry-themed #tenant-login-display-name,
+.zep-entry-themed #tenant-login-avatar-select,
+.zep-entry-themed #rod-selection-modal-content select {
+    width: 100%;
+    margin-top: 6px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line, #e9eaf0);
+    font: inherit;
+}
+
+.zep-entry-themed .tenant-login-enter-btn,
+.zep-entry-themed #rod-selection-modal-content .btn2,
+.zep-entry-themed #rod-selection-modal-content button[type="button"] {
+    border-radius: 10px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border: none;
+    background: var(--primary, #4f46e5);
+    color: #fff;
+    cursor: pointer;
+}
+
+.zep-entry-themed .tenant-login-enter-btn:hover,
+.zep-entry-themed #rod-selection-modal-content button:hover {
+    filter: brightness(1.05);
+}
+
+#zep-settings-mount #settings-modal {
+    position: static;
+    display: block !important;
+    background: transparent;
+    box-shadow: none;
+    max-height: none;
+}
+
+#zep-settings-mount #settings-modal #settings-modal-content {
+    max-width: none;
+    width: 100%;
+    box-shadow: none;
+    border: none;
+    padding: 0;
+}
+
+#zep-settings-mount #settings-header h3 {
+    display: none;
+}
+
+#zep-participants-list .player-list-item {
+    list-style: none;
+}
