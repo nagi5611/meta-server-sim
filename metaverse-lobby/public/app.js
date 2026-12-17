@@ -40,6 +40,10 @@ const profileAvatarPlaceholder = $('#profileAvatarPlaceholder');
 let pendingAvatarBlob = null;
 let pendingAvatarPreviewUrl = null;
 const displayInput = $('#display-name');
+const jAvatarGallery = $('#jAvatarGallery');
+/** @type {Array<{ id: string, name: string, thumbnailUrl?: string | null }>} */
+let lobbyAvatarCatalog = [];
+let selectedLobbyCatalogEntryId = '';
 const joinCodeInput = $('#join-code');
 const codeCount = $('#codeCount');
 const JOIN_CODE_MAX = 12;
@@ -558,9 +562,76 @@ function setJoinMsg(text) {
     el.classList.toggle('on', Boolean(text));
 }
 
-function openJoin(world) {
+async function fetchLobbyAvatarCatalog() {
+    try {
+        const res = await fetch('/api/avatar-catalog', { credentials: 'include' });
+        const data = await res.json().catch(() => ({}));
+        lobbyAvatarCatalog = Array.isArray(data?.entries) ? data.entries : [];
+    } catch {
+        lobbyAvatarCatalog = [];
+    }
+}
+
+function renderJoinAvatarGallery() {
+    if (!jAvatarGallery) return;
+    jAvatarGallery.replaceChildren();
+    if (!lobbyAvatarCatalog.length) {
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = '利用可能な3Dアバターがありません（管理画面で有効化）';
+        jAvatarGallery.appendChild(p);
+        selectedLobbyCatalogEntryId = '';
+        return;
+    }
+    const preferred =
+        authState.user?.selectedCatalogEntryId ||
+        localStorage.getItem('lobbySelectedCatalogEntryId') ||
+        lobbyAvatarCatalog[0]?.id ||
+        '';
+    selectedLobbyCatalogEntryId = lobbyAvatarCatalog.some((e) => e.id === preferred)
+        ? preferred
+        : lobbyAvatarCatalog[0].id;
+    for (const entry of lobbyAvatarCatalog) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'avatar-gallery__card';
+        btn.dataset.entryId = entry.id;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', entry.id === selectedLobbyCatalogEntryId ? 'true' : 'false');
+        if (entry.thumbnailUrl) {
+            const img = document.createElement('img');
+            img.src = entry.thumbnailUrl;
+            img.alt = '';
+            img.loading = 'lazy';
+            btn.appendChild(img);
+        }
+        const label = document.createElement('span');
+        label.textContent = entry.name;
+        btn.appendChild(label);
+        btn.addEventListener('click', () => {
+            selectedLobbyCatalogEntryId = entry.id;
+            localStorage.setItem('lobbySelectedCatalogEntryId', entry.id);
+            jAvatarGallery.querySelectorAll('.avatar-gallery__card').forEach((el) => {
+                el.setAttribute('aria-selected', el.dataset.entryId === entry.id ? 'true' : 'false');
+            });
+            if (authState.user) {
+                fetch('/api/auth/avatar-catalog', {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ selectedCatalogEntryId: entry.id }),
+                }).catch(() => {});
+            }
+        });
+        jAvatarGallery.appendChild(btn);
+    }
+}
+
+async function openJoin(world) {
     if (guardBannedJoin()) return;
     selected = world;
+    await fetchLobbyAvatarCatalog();
+    renderJoinAvatarGallery();
     const status = String(world.status || 'online');
     const st = statusInfo(status);
     const badge = $('#jStatus');
@@ -645,7 +716,11 @@ async function navigateToWorld(world, displayName) {
             method: 'POST',
             credentials: 'include',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ worldId: world.id, displayName }),
+            body: JSON.stringify({
+                worldId: world.id,
+                displayName,
+                catalogEntryId: selectedLobbyCatalogEntryId || undefined,
+            }),
         });
         data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.error === 'banned') {
@@ -679,6 +754,11 @@ async function navigateToWorld(world, displayName) {
     const socketJoin = data?.socketJoinToken;
     if (socketJoin) {
         url.searchParams.set('join', String(socketJoin));
+    }
+    const tenantAvatarId = data?.tenantAvatarId;
+    if (tenantAvatarId) {
+        url.searchParams.set('avatarId', String(tenantAvatarId));
+        url.searchParams.set('fromLobby', '1');
     }
     localStorage.setItem('mnm.name', displayName);
     localStorage.setItem('lobbyDisplayName', displayName);

@@ -6,6 +6,8 @@ import path from 'node:path';
 import {
     defaultSingleClipAnimationMap,
     hasCompleteAnimationMap,
+    usesSharedVrmaAnimation,
+    isVrmAvatarEntry,
     needsLegacyAvatarAnimationRepair,
     applyLegacyAvatarAnimationRepair,
     LEGACY_AVATAR_ANIMATION_MAP,
@@ -15,6 +17,18 @@ import {
 } from '../lib/tenant-avatar-registry.js';
 
 describe('tenant-avatar-registry', () => {
+    it('shared VRMA VRM entries skip embedded clip requirements', () => {
+        const entry = {
+            filename: 'catalog-x.vrm',
+            animationSource: 'shared-vrma-v1',
+            animationClips: [],
+            animationMap: { idle: 0, walk: 1, run: 2, jump: 3 },
+        };
+        assert.equal(isVrmAvatarEntry(entry), true);
+        assert.equal(usesSharedVrmaAnimation(entry), true);
+        assert.equal(hasCompleteAnimationMap(entry), true);
+    });
+
     it('hasCompleteAnimationMap accepts default single-clip map', () => {
         const entry = {
             animationClips: [{ index: 0, name: 'Animation' }],

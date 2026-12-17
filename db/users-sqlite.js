@@ -92,6 +92,7 @@ function ensureLobbyUserColumns(database) {
         addCol(table, `ALTER TABLE ${table} ADD COLUMN avatar_url TEXT DEFAULT ''`);
         addCol(table, `ALTER TABLE ${table} ADD COLUMN ban_expires_at TEXT`);
         addCol(table, `ALTER TABLE ${table} ADD COLUMN google_sub TEXT DEFAULT ''`);
+        addCol(table, `ALTER TABLE ${table} ADD COLUMN selected_catalog_entry_id TEXT DEFAULT ''`);
     }
     try {
         database.exec(`
@@ -157,6 +158,7 @@ function rowToLobbyUser(row, kind, overrides = {}) {
         lobbyRole: String(row.lobby_role || 'user'),
         email: String(row.email || ''),
         avatarUrl: String(row.avatar_url || ''),
+        selectedCatalogEntryId: String(row.selected_catalog_entry_id || ''),
         kind,
     };
 }
@@ -211,14 +213,14 @@ function findStudentLoginRowSqlite(login) {
     if (!key) return null;
     const byUser = requireDb()
         .prepare(
-            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub FROM students WHERE username = ?',
+            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM students WHERE username = ?',
         )
         .get(key);
     if (byUser) return byUser;
     if (!key.includes('@')) return null;
     return requireDb()
         .prepare(
-            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub
+            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub
              FROM students WHERE email != '' AND lower(email) = lower(?)`,
         )
         .get(key);
@@ -229,14 +231,14 @@ function findTeacherLoginRowSqlite(login) {
     if (!key) return null;
     const byUser = requireDb()
         .prepare(
-            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub FROM teachers WHERE username = ?',
+            'SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub FROM teachers WHERE username = ?',
         )
         .get(key);
     if (byUser) return byUser;
     if (!key.includes('@')) return null;
     return requireDb()
         .prepare(
-            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub
+            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub
              FROM teachers WHERE email != '' AND lower(email) = lower(?)`,
         )
         .get(key);
@@ -387,7 +389,7 @@ export function completeLobbyGoogleAuthSqlite(input) {
     ]) {
         const row = requireDb()
             .prepare(
-                `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub
+                `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub
                  FROM ${table} WHERE google_sub = ?`,
             )
             .get(sub);
@@ -426,7 +428,7 @@ export function completeLobbyGoogleAuthSqlite(input) {
         }
         const fresh = requireDb()
             .prepare(
-                `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub
+                `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub
                  FROM ${table} WHERE id = ?`,
             )
             .get(row.id);
@@ -463,7 +465,7 @@ export function completeLobbyGoogleAuthSqlite(input) {
     const id = Number(result.lastInsertRowid);
     const newRow = requireDb()
         .prepare(
-            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, google_sub
+            `SELECT id, username, password_hash, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, COALESCE(selected_catalog_entry_id, '') AS selected_catalog_entry_id, google_sub
              FROM students WHERE id = ?`,
         )
         .get(id);
@@ -604,7 +606,7 @@ export function getLobbyUserByIdSqlite(kind, id) {
     const table = kind === 'teacher' ? 'teachers' : 'students';
     const row = requireDb()
         .prepare(
-            `SELECT id, username, display_name, banned, ban_expires_at, lobby_role, email, avatar_url FROM ${table} WHERE id = ?`,
+            `SELECT id, username, display_name, banned, ban_expires_at, lobby_role, email, avatar_url, selected_catalog_entry_id FROM ${table} WHERE id = ?`,
         )
         .get(id);
     if (!row) return null;
@@ -639,52 +641,74 @@ export function listBanHistorySqlite(kind, id, limit = 50) {
         }));
 }
 
-export function updateStudentSqlite(id, { username, displayName, avatarUrl, password } = {}) {
+export function updateStudentSqlite(
+    id,
+    { username, displayName, avatarUrl, selectedCatalogEntryId, password } = {},
+) {
     const row = requireDb()
-        .prepare('SELECT id, username, display_name, avatar_url FROM students WHERE id = ?')
+        .prepare(
+            'SELECT id, username, display_name, avatar_url, selected_catalog_entry_id FROM students WHERE id = ?',
+        )
         .get(id);
     if (!row) return null;
     const u = username !== undefined ? String(username).trim() : row.username;
     const d = displayName !== undefined ? String(displayName).trim() : row.display_name;
     const av = avatarUrl !== undefined ? String(avatarUrl || '').trim() : String(row.avatar_url || '');
+    const cat =
+        selectedCatalogEntryId !== undefined
+            ? String(selectedCatalogEntryId || '').trim()
+            : String(row.selected_catalog_entry_id || '');
     if (password !== undefined && password !== null && String(password).length > 0) {
         assertPasswordPolicy(password);
         const hash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
         requireDb()
             .prepare(
-                'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, password_hash = ? WHERE id = ?',
+                'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ?, password_hash = ? WHERE id = ?',
             )
-            .run(u, d, av, hash, id);
+            .run(u, d, av, cat, hash, id);
     } else {
         requireDb()
-            .prepare('UPDATE students SET username = ?, display_name = ?, avatar_url = ? WHERE id = ?')
-            .run(u, d, av, id);
+            .prepare(
+                'UPDATE students SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ? WHERE id = ?',
+            )
+            .run(u, d, av, cat, id);
     }
-    return { id, username: u, displayName: d, avatarUrl: av };
+    return { id, username: u, displayName: d, avatarUrl: av, selectedCatalogEntryId: cat };
 }
 
-export function updateTeacherSqlite(id, { username, displayName, avatarUrl, password } = {}) {
+export function updateTeacherSqlite(
+    id,
+    { username, displayName, avatarUrl, selectedCatalogEntryId, password } = {},
+) {
     const row = requireDb()
-        .prepare('SELECT id, username, display_name, avatar_url FROM teachers WHERE id = ?')
+        .prepare(
+            'SELECT id, username, display_name, avatar_url, selected_catalog_entry_id FROM teachers WHERE id = ?',
+        )
         .get(id);
     if (!row) return null;
     const u = username !== undefined ? String(username).trim() : row.username;
     const d = displayName !== undefined ? String(displayName).trim() : row.display_name;
     const av = avatarUrl !== undefined ? String(avatarUrl || '').trim() : String(row.avatar_url || '');
+    const cat =
+        selectedCatalogEntryId !== undefined
+            ? String(selectedCatalogEntryId || '').trim()
+            : String(row.selected_catalog_entry_id || '');
     if (password !== undefined && password !== null && String(password).length > 0) {
         assertPasswordPolicy(password);
         const hash = bcrypt.hashSync(password, BCRYPT_ROUNDS);
         requireDb()
             .prepare(
-                'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, password_hash = ? WHERE id = ?',
+                'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ?, password_hash = ? WHERE id = ?',
             )
-            .run(u, d, av, hash, id);
+            .run(u, d, av, cat, hash, id);
     } else {
         requireDb()
-            .prepare('UPDATE teachers SET username = ?, display_name = ?, avatar_url = ? WHERE id = ?')
-            .run(u, d, av, id);
+            .prepare(
+                'UPDATE teachers SET username = ?, display_name = ?, avatar_url = ?, selected_catalog_entry_id = ? WHERE id = ?',
+            )
+            .run(u, d, av, cat, id);
     }
-    return { id, username: u, displayName: d, avatarUrl: av };
+    return { id, username: u, displayName: d, avatarUrl: av, selectedCatalogEntryId: cat };
 }
 
 export function deleteStudentSqlite(id) {
