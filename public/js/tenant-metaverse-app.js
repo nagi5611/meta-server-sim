@@ -59,6 +59,7 @@ import { ensureViewDistanceCoversWorldModels } from './tenant-world-view-distanc
 import { registerTenantAssetCacheServiceWorker } from './tenant-service-worker-register-shim.js';
 import { navigateToLobbyAfterLogout } from './tenant-lobby-exit.js';
 import { collectTeleporterDestinationUrls } from '../../lib/tenant-external-teleporter.js';
+import { installTenantSkyboxTimeOfDay } from './tenant-skybox-time-of-day.js';
 
 const DEFAULT_ROOM = 'lobby';
 
@@ -669,6 +670,7 @@ class TenantMetaverseApp {
         });
         this.menuManager.setSceneManager(this.sceneManager);
         this.menuManager.setPlayerManager(this.playerManager);
+        installTenantSkyboxTimeOfDay(this.sceneManager);
         this.sceneManager.applyGraphicsSettings(this.menuManager.settings);
         this.playerManager.applyVisualMode(this.menuManager.settings.visualMode);
         this.characterController.setHeadPositionProvider((out) =>
