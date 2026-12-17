@@ -76,7 +76,8 @@
     "overrides": {
         "css-what": "8.1.0",
         "minimatch": "11.0.10",
-        "ws": "8.23.1"
+        "ws": "8.23.1",
+        "axios": "^1.22.0"
     },
     "devDependencies": {
         "@playwright/test": "^1.65.2",
