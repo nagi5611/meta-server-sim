@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "syncedAt": "2025-12-17T01:00:00.000Z",
+  "upstreamUrl": "https://github.com/ToxSam/open-source-avatars",
+  "entries": [
+    {
+      "id": "27ccb24c-1fa1-4931-afed-e182b062c950",
+      "name": "Devil",
+      "description": "Avatar 031: Devil",
+      "license": "CC0",
+      "format": "vrm",
+      "modelUrl": "https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs",
+      "thumbnailUrl": "https://arweave.net/llxwUMPCfar71x4hLTU4f1-pcsYeGDUD4Gxm1dhWaDg"
+    },
+    {
+      "id": "16aaf84a-3b1c-487f-9871-f9daabf4f504",
+      "name": "Polydancer",
+      "description": "Avatar 021: Polydancer",
+      "license": "CC0",
+      "format": "vrm",
+      "modelUrl": "https://arweave.net/jPOg-G0MPH55ZQmamFhT9f8cHn-hjeAQ0mRO5gWeKMQ",
+      "thumbnailUrl": "https://arweave.net/SUPfb9dzBeLUUpJaEjGPGDkEE_6PylCs3_wU_Em69LM"
+    }
+  ]
+}

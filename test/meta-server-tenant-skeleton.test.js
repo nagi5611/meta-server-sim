@@ -49,7 +49,8 @@ describe('meta-server tenant skeleton (WS-1)', () => {
         assert.equal(reg.schemaVersion, 1);
         assert.ok(Array.isArray(reg.avatars) && reg.avatars.length >= 1);
         const entry = reg.avatars.find((a) => a.isDefault) || reg.avatars[0];
-        assert.equal(hasCompleteAnimationMap(entry), true);
-        assert.equal(entry.glbFilename, 'avatar_v_momj3una_13923a4c0b.glb');
+        assert.equal(hasCompleteAnimationMap(entry, avatarsDir), true);
+        const fn = entry.filename || entry.glbFilename;
+        assert.equal(fn, 'avatar_v_momj3una_13923a4c0b.glb');
     });
 });

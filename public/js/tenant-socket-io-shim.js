@@ -68,8 +68,14 @@ export function io(url, options = {}) {
         const tenantBase = getTenantBase();
         const tenantId = tenantBase ? tenantBase.replace(/^\//, '') : '';
         if (tenantId) {
+            const params = new URLSearchParams(window.location.search);
+            const fromQuery = params.get('avatarId');
             const stored = localStorage.getItem(`metaverseAvatarId:${tenantId}`);
-            if (stored && !auth.avatarId) auth.avatarId = stored;
+            if (fromQuery && String(fromQuery).trim()) {
+                auth.avatarId = String(fromQuery).trim();
+            } else if (stored && !auth.avatarId) {
+                auth.avatarId = stored;
+            }
         }
     } catch {
         /* ignore */

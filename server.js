@@ -160,6 +160,11 @@ if (requireSecureHttp) {
 
 
 
+const SHARED_VRM_ANIM_DIR = path.join(__dirname, 'tenants', '_shared', 'vrm-animations');
+if (fs.existsSync(SHARED_VRM_ANIM_DIR)) {
+    app.use('/shared/vrm-animations', express.static(SHARED_VRM_ANIM_DIR, { index: false }));
+}
+
 registerPlatformLobbyServiceRoutes(app);
 registerPlatformLobbyAuthRoutes(app);
 registerPlatformAdmin(app, { staticDir: STATIC_DIR });

@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     defaultSingleClipAnimationMap,
+    SHARED_VRMA_ANIMATION_SOURCE,
     hasCompleteAnimationMap,
+    resolveAvatarEntryFilename,
     needsLegacyAvatarAnimationRepair,
     applyLegacyAvatarAnimationRepair,
     LEGACY_AVATAR_ANIMATION_MAP,
@@ -57,7 +59,7 @@ describe('tenant-avatar-registry', () => {
             avatars: [
                 {
                     id,
-                    glbFilename: 'char.glb',
+                    filename: 'char.glb',
                     isDefault: true,
                     animationClips: [{ index: 0, name: 'Animation' }],
                     animationMap: defaultSingleClipAnimationMap(),
@@ -67,5 +69,16 @@ describe('tenant-avatar-registry', () => {
         fs.writeFileSync(path.join(dir, 'char.glb'), 'glb');
         const reg = readAvatarRegistry(dir);
         assert.equal(resolveAvatarId(reg, dir, ''), id);
+    });
+
+    it('hasCompleteAnimationMap accepts shared VRMA VRM without clip map', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'avatars-vrm-'));
+        fs.writeFileSync(path.join(dir, 'hero.vrm'), 'vrm');
+        const entry = {
+            filename: 'hero.vrm',
+            animationSource: SHARED_VRMA_ANIMATION_SOURCE,
+        };
+        assert.equal(hasCompleteAnimationMap(entry, dir), true);
+        assert.equal(resolveAvatarEntryFilename({ glbFilename: 'legacy.glb' }), 'legacy.glb');
     });
 });

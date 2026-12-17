@@ -48,6 +48,8 @@
         "@google-cloud/translate": "^10.0.1",
         "@google/generative-ai": "^0.24.1",
         "@modelcontextprotocol/sdk": "^1.32.2",
+        "@pixiv/three-vrm": "^3.6.1",
+        "@pixiv/three-vrm-animation": "^3.6.1",
         "@web-ar-studio/webar-engine-sdk": "^1.0.24",
         "aws4fetch": "^1.0.20",
         "bcryptjs": "^3.0.3",
