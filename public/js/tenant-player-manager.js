@@ -19,6 +19,8 @@ export default class TenantPlayerManager extends PlayerManager {
         this._remoteVrmByPlayerId = new Map();
         /** @type {'glb' | 'vrm' | null} */
         this._lastAvatarFormat = null;
+        /** @type {{ vrm: import('@pixiv/three-vrm').VRM, mixer: THREE.AnimationMixer } | null} */
+        this._pendingRemoteVrm = null;
     }
 
     /**
@@ -52,33 +54,123 @@ export default class TenantPlayerManager extends PlayerManager {
     }
 
     /**
-     * @param {string} modelUrl
-     * @param {...unknown} rest
+     * PlayerManager と同じシグネチャ。VRM は GLTF ではなく専用ローダーを使う。
+     * @param {string|null} [remoteAvatarId]
      */
-    async loadAvatarModel(modelUrl, ...rest) {
+    async loadAvatarModel(remoteAvatarId = null) {
+        const isRemoteAvatarIdRequest =
+            typeof remoteAvatarId === 'string' && remoteAvatarId.trim() !== '';
+
+        const { url, originPath, animationMap, displayScale } = isRemoteAvatarIdRequest
+            ? await this.resolveAvatarSessionUrlAndMap(remoteAvatarId.trim())
+            : await this.resolveAvatarSessionUrlAndMap(null);
+        const scaleMul =
+            typeof displayScale === 'number' && Number.isFinite(displayScale) ? displayScale : 1;
+
         const isVrm =
-            this._lastAvatarFormat === 'vrm' || /\.vrm($|[?#])/i.test(String(modelUrl || ''));
+            this._lastAvatarFormat === 'vrm' || /\.vrm($|[?#])/i.test(String(url || ''));
+
         if (!isVrm) {
-            return super.loadAvatarModel(modelUrl, ...rest);
+            try {
+                return await this._loadAvatarGltfOnce(url, animationMap, scaleMul);
+            } catch (error) {
+                if (originPath && originPath !== url) {
+                    console.warn('Avatar CDN load failed, retrying same-origin:', originPath, error);
+                    try {
+                        return await this._loadAvatarGltfOnce(originPath, animationMap, scaleMul);
+                    } catch (originErr) {
+                        console.error('Error loading avatar model (origin fallback):', originErr);
+                        throw originErr;
+                    }
+                }
+                console.error('Error loading avatar model:', error);
+                throw error;
+            }
         }
-        const vrm = await loadVrmFromUrl(modelUrl);
-        const mixer = await attachSharedVrmaAnimations(vrm);
-        this._localVrm = vrm;
-        this._localVrmMixer = mixer;
-        return vrm.scene;
+
+        const loadVrm = async (loadUrl) => {
+            const vrm = await loadVrmFromUrl(loadUrl);
+            const mixer = await attachSharedVrmaAnimations(vrm);
+            return { vrm, mixer };
+        };
+
+        try {
+            const { vrm, mixer } = await loadVrm(url);
+            if (isRemoteAvatarIdRequest) {
+                this._pendingRemoteVrm = { vrm, mixer };
+            } else {
+                this._localVrm = vrm;
+                this._localVrmMixer = mixer;
+                this._pendingRemoteVrm = null;
+            }
+            return {
+                scene: vrm.scene,
+                animations: [],
+                animationMap,
+                displayScale: scaleMul,
+            };
+        } catch (error) {
+            if (originPath && originPath !== url) {
+                console.warn('VRM CDN load failed, retrying same-origin:', originPath, error);
+                const { vrm, mixer } = await loadVrm(originPath);
+                if (isRemoteAvatarIdRequest) {
+                    this._pendingRemoteVrm = { vrm, mixer };
+                } else {
+                    this._localVrm = vrm;
+                    this._localVrmMixer = mixer;
+                    this._pendingRemoteVrm = null;
+                }
+                return {
+                    scene: vrm.scene,
+                    animations: [],
+                    animationMap,
+                    displayScale: scaleMul,
+                };
+            }
+            throw error;
+        }
     }
 
     /**
-     * @param {THREE.Object3D} model
-     * @param {object} animationMap
-     * @param {object[]} animationClips
-     * @param {...unknown} rest
+     * @param {THREE.Object3D} root
+     * @param {THREE.AnimationClip[]} animations
+     * @param {Record<string, number>|null|undefined} animationMap
      */
-    setupAvatarAnimation(model, animationMap, animationClips, ...rest) {
-        if (this._localVrm && model === this._localVrm.scene) {
-            return;
+    setupAvatarAnimation(root, animations, animationMap) {
+        if (this._localVrm && root === this._localVrm.scene) {
+            return null;
         }
-        return super.setupAvatarAnimation(model, animationMap, animationClips, ...rest);
+        if (this._pendingRemoteVrm && root === this._pendingRemoteVrm.vrm.scene) {
+            return null;
+        }
+        return super.setupAvatarAnimation(root, animations, animationMap);
+    }
+
+    /**
+     * @param {string} playerId
+     * @param {{ x: number, y: number, z: number }} [position]
+     * @param {string|null} [username]
+     * @param {'idle'|'walk'|'dash'|'jump'} [animState]
+     * @param {string|null} [avatarId]
+     */
+    async createRemotePlayer(playerId, position, username, animState, avatarId) {
+        this._pendingRemoteVrm = null;
+        await super.createRemotePlayer(playerId, position, username, animState, avatarId);
+        if (this._pendingRemoteVrm) {
+            const { vrm, mixer } = this._pendingRemoteVrm;
+            this._remoteVrmByPlayerId.set(playerId, { vrm, mixer });
+            vrm.scene.userData.movementState =
+                this.remotePlayers.get(playerId)?.userData?.networkAnimState || 'idle';
+            this._pendingRemoteVrm = null;
+        }
+    }
+
+    /**
+     * @param {string} playerId
+     */
+    removeRemotePlayer(playerId) {
+        this._remoteVrmByPlayerId.delete(playerId);
+        super.removeRemotePlayer(playerId);
     }
 
     /**
@@ -92,10 +184,16 @@ export default class TenantPlayerManager extends PlayerManager {
                 : this.movementState || 'idle';
         if (this._localVrm) updateVrmHumanoid(this._localVrm, deltaTime);
         if (this._localVrmMixer) updateVrmAnimationState(this._localVrmMixer, movementState, deltaTime);
-        for (const { vrm, mixer } of this._remoteVrmByPlayerId.values()) {
+        for (const [playerId, { vrm, mixer }] of this._remoteVrmByPlayerId.entries()) {
             updateVrmHumanoid(vrm, deltaTime);
-            const remoteState = vrm?.scene?.userData?.movementState || 'idle';
-            updateVrmAnimationState(mixer, remoteState, deltaTime);
+            const remotePlayer = this.remotePlayers.get(playerId);
+            const remoteState =
+                remotePlayer?.userData?.networkAnimState ||
+                vrm?.scene?.userData?.movementState ||
+                'idle';
+            const mapped =
+                remoteState === 'dash' ? 'run' : remoteState === 'jump' ? 'jump' : remoteState;
+            updateVrmAnimationState(mixer, mapped, deltaTime);
         }
     }
 
