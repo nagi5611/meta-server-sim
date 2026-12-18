@@ -21,9 +21,11 @@ import {
     patchVideoChatManager,
     wireTenantVcReconnectHandlers,
 } from './tenant-vc-reconnect-fixes.js';
+import { patchMenuManagerAudioDevices } from './tenant-menu-audio-device-patch.js';
 
 patchVoiceChatManager(VoiceChatManager);
 patchVideoChatManager(VideoChatManager);
+patchMenuManagerAudioDevices(MenuManager);
 import CaptionManager from '../../../metaverse-simple/public/js/caption-manager.js';
 import TenantPlayerActionMenu from './tenant-player-action-menu.js';
 import MobileUIManager from '../../../metaverse-simple/public/js/mobile-ui-manager.js';
