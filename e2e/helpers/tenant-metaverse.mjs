@@ -348,9 +348,20 @@ export async function clickZepLegacy(page, key) {
     await page.locator(`#zep-ui-root [data-zep-legacy="${key}"]`).first().click();
 }
 
+export async function closeZepSettingsSheet(page) {
+    const sheetClose = page.locator(
+        '#zep-ui-root .sheet[data-sheet="settings"].on .sheet-close',
+    );
+    if (await sheetClose.count()) {
+        await sheetClose.click();
+    } else {
+        await page.locator('#settings-close-btn').click();
+    }
+}
+
 export async function exerciseSettingsModalSmoke(page) {
     await openZepSettings(page);
-    await page.locator('#settings-close-btn').click();
+    await closeZepSettingsSheet(page);
     await expect(page.locator('#settings-modal.visible')).toHaveCount(0, { timeout: 15_000 });
 }
 
