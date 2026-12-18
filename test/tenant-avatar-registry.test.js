@@ -14,6 +14,7 @@ import {
     writeAvatarRegistry,
     readAvatarRegistry,
     resolveAvatarId,
+    avatarApiPathFields,
 } from '../lib/tenant-avatar-registry.js';
 
 describe('tenant-avatar-registry', () => {
@@ -81,5 +82,17 @@ describe('tenant-avatar-registry', () => {
         fs.writeFileSync(path.join(dir, 'char.glb'), 'glb');
         const reg = readAvatarRegistry(dir);
         assert.equal(resolveAvatarId(reg, dir, ''), id);
+    });
+
+    it('avatarApiPathFields exposes vrmPath for catalog mirror entries', () => {
+        const fields = avatarApiPathFields(
+            { filename: 'catalog-devil.vrm', animationSource: 'shared-vrma-v1' },
+            'P-01',
+        );
+        assert.ok(fields);
+        assert.equal(fields.format, 'vrm');
+        assert.equal(fields.path, 'avatars/catalog-devil.vrm');
+        assert.equal(fields.vrmPath, 'avatars/catalog-devil.vrm');
+        assert.equal(fields.glbPath, null);
     });
 });
