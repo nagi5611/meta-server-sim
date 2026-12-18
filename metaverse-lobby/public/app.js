@@ -625,6 +625,8 @@ function renderJoinAvatarGallery() {
         });
         jAvatarGallery.appendChild(btn);
     }
+    const selectedCard = jAvatarGallery.querySelector('.avatar-gallery__card[aria-selected="true"]');
+    selectedCard?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 async function openJoin(world) {
