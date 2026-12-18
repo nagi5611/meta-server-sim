@@ -3,7 +3,7 @@
 .tenant-room-presence-overlay {
     position: fixed;
     top: calc(var(--tenant-presence-top-offset, 8px) + env(safe-area-inset-top, 0px));
-    left: calc(8px + env(safe-area-inset-left, 0px));
+    left: calc(48px + env(safe-area-inset-left, 0px));
     z-index: 1090;
     max-width: min(240px, 72vw);
     font-size: 11px;

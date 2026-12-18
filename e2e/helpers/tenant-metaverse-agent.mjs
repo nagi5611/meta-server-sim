@@ -374,6 +374,7 @@ export async function dismissBlockingModals(page) {
 
 
     for (const selector of [
+        '#zep-ui-root .sheet[data-sheet="settings"].on .sheet-close',
         '#settings-modal.visible #settings-close-btn',
         '#help-modal.visible #help-close-btn',
         '#restart-modal.visible #restart-modal-cancel-btn',

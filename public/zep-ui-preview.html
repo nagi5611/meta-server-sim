@@ -62,11 +62,20 @@
                 <div id="settings-sidebar">
                     <div class="settings-category active" data-section="general">一般</div>
                     <div class="settings-category" data-section="audio">音声</div>
+                    <div class="settings-category" data-section="draw">描画</div>
                 </div>
                 <div id="settings-content">
                     <div class="settings-section active" id="general-section">
                         <label for="language">言語</label>
                         <select id="language"><option value="ja">日本語</option><option value="en">English</option></select>
+                    </div>
+                    <div class="settings-section" id="audio-section">
+                        <h4>音声</h4>
+                        <div class="setting-item"><label for="micDevice">使用するマイク:</label><select id="micDevice"><option>デフォルト</option></select></div>
+                        <div class="setting-item"><label for="speakerDevice">使用するスピーカー:</label><select id="speakerDevice"><option>デフォルト</option></select></div>
+                        <div class="setting-item"><label for="micVolume">マイク音量</label><input type="range" id="micVolume" min="0" max="100" /></div>
+                        <div class="setting-item"><label for="speakerVolume">スピーカー音量:</label><input type="range" id="speakerVolume" min="0" max="100" /></div>
+                        <div class="setting-item"><p>スクロール検証用の余白</p><p style="height:420px">下部まで到達できること</p></div>
                     </div>
                 </div>
             </div>

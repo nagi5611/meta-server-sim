@@ -9,6 +9,7 @@ import {
     closeZepSheet,
 } from './tenant-zep-ui-shell.js';
 import { initZepChatReactions } from './tenant-zep-ui-reactions.js';
+import { initZepProfileAvatarSync } from './tenant-zep-profile-avatar.js';
 import { renderZepIcon } from './zep-icons.js';
 
 const LEGACY_MAP = {
@@ -30,6 +31,7 @@ const LEGACY_MAP = {
  */
 export function initTenantZepUiAdapter() {
     initZepUiShell();
+    initZepProfileAvatarSync();
     wrapLegacyControls();
     mountMobileZepControls();
     mountChatUi();
@@ -62,7 +64,7 @@ function wrapLegacyControls() {
 }
 
 /**
- * モバイル用スティック／ジャンプを ZEP chrome 内に載せ、見た目クラスを付与する。
+ * モバイル用スティック／ジャンプを ZEP 設計どおり .app 直下に載せる（レガシー ID は維持）。
  */
 function mountMobileZepControls() {
     const app = document.querySelector('#zep-ui-root .app');
@@ -70,19 +72,34 @@ function mountMobileZepControls() {
     if (!app || !mobileRoot) {
         return;
     }
-    if (mobileRoot.parentElement !== app) {
-        app.appendChild(mobileRoot);
+
+    const dragLayer = document.getElementById('mobile-camera-drag-layer');
+    if (dragLayer) {
+        let cameraLayer = app.querySelector('.zep-mobile-camera-layer');
+        if (!cameraLayer) {
+            cameraLayer = document.createElement('div');
+            cameraLayer.className = 'zep-mobile-camera-layer';
+            app.appendChild(cameraLayer);
+        }
+        if (dragLayer.parentElement !== cameraLayer) {
+            cameraLayer.appendChild(dragLayer);
+        }
     }
-    mobileRoot.classList.add('zep-mobile-controls-layer');
 
     const zone = document.getElementById('joystick-left-zone');
-    if (zone && !zone.closest('.joystick')) {
-        const ring = document.createElement('div');
+    let ring = zone?.closest('.joystick');
+    if (zone && !ring) {
+        ring = document.createElement('div');
         ring.className = 'joystick';
         ring.setAttribute('role', 'application');
         ring.setAttribute('aria-label', '移動スティック');
         zone.parentElement?.insertBefore(ring, zone);
         ring.appendChild(zone);
+    }
+    if (ring && ring.parentElement !== app) {
+        app.appendChild(ring);
+    }
+    if (zone) {
         let knob = zone.querySelector('.knob');
         if (!knob) {
             knob = document.createElement('span');
@@ -93,18 +110,30 @@ function mountMobileZepControls() {
     }
 
     const jumpBtn = document.getElementById('mobile-jump-btn');
-    if (jumpBtn && !jumpBtn.classList.contains('jump')) {
-        jumpBtn.classList.add('jump');
-        const label = jumpBtn.textContent?.trim() || 'ジャンプ';
-        jumpBtn.setAttribute('aria-label', jumpBtn.getAttribute('aria-label') || label);
-        jumpBtn.textContent = '';
-        jumpBtn.insertAdjacentHTML('afterbegin', renderZepIcon('jump', 24, ''));
+    if (jumpBtn) {
+        if (jumpBtn.parentElement !== app) {
+            app.appendChild(jumpBtn);
+        }
+        if (!jumpBtn.classList.contains('jump')) {
+            jumpBtn.classList.add('jump');
+            const label = jumpBtn.textContent?.trim() || 'ジャンプ';
+            jumpBtn.setAttribute('aria-label', jumpBtn.getAttribute('aria-label') || label);
+            jumpBtn.textContent = '';
+            jumpBtn.insertAdjacentHTML('afterbegin', renderZepIcon('jump', 24, ''));
+        }
     }
 
     const interact = document.getElementById('mobile-interact-btn');
     if (interact) {
+        if (interact.parentElement !== app) {
+            app.appendChild(interact);
+        }
         interact.classList.add('zep-mobile-interact');
     }
+
+    mobileRoot.hidden = true;
+    mobileRoot.setAttribute('aria-hidden', 'true');
+    mobileRoot.classList.remove('zep-mobile-controls-layer');
 }
 
 /**

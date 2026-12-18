@@ -88,6 +88,48 @@ export function setChatDeskOpen(open) {
 /**
  * @param {boolean} isAdmin
  */
+/**
+ * ZEP プロフィールボタン（dtop .ava / rail .me / モバイル avatar-btn）とプロフィールシートへサムネイルを反映する。
+ * @param {string} url
+ */
+export function setZepProfileAvatarUrl(url) {
+    if (!rootEl) {
+        return;
+    }
+    const thumb = String(url || '').trim();
+    const buttonSelectors = ['.dtop .ava', '.rail .me', '.topbar .avatar-btn'];
+    for (const selector of buttonSelectors) {
+        rootEl.querySelectorAll(selector).forEach((btn) => {
+            applyZepAvatarThumbToEl(/** @type {HTMLElement} */ (btn), thumb);
+        });
+    }
+    const profileAva = rootEl.querySelector('[data-zep-profile-ava]');
+    if (profileAva) {
+        applyZepAvatarThumbToEl(/** @type {HTMLElement} */ (profileAva), thumb);
+    }
+}
+
+/**
+ * @param {HTMLElement} host
+ * @param {string} thumb
+ */
+function applyZepAvatarThumbToEl(host, thumb) {
+    let img = host.querySelector('img');
+    if (!thumb) {
+        img?.remove();
+        return;
+    }
+    if (!img) {
+        img = document.createElement('img');
+        img.alt = '';
+        img.decoding = 'async';
+        host.appendChild(img);
+    }
+    if (img.getAttribute('src') !== thumb) {
+        img.setAttribute('src', thumb);
+    }
+}
+
 export function syncAdminMenuRow(isAdmin = false) {
     const adminBtn = rootEl?.querySelector('[data-zep-action="admin"]');
     const menuAdmin = rootEl?.querySelector('[data-zep-menu="admin"]');
@@ -356,7 +398,6 @@ function buildChromeHtml() {
     ${sheet('profile', 'people-sheet', profileStubBody())}
   </div>
 
-  <div class="toast"></div>
 </div>`;
 }
 
@@ -418,7 +459,10 @@ function appsStubBody() {
 }
 
 function profileStubBody() {
-    return '<div class="row-list"><p class="hint" style="padding:14px">プロフィール（表示名は設定で変更）</p></div>';
+    return `<div class="row-list" style="padding:14px;display:flex;align-items:center;gap:12px">
+  <span data-zep-profile-ava aria-hidden="true"></span>
+  <p class="hint" style="margin:0">プロフィール（表示名は設定で変更）</p>
+</div>`;
 }
 
 // close sheet buttons

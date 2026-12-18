@@ -48,7 +48,7 @@ test.describe('tenant menu — UI (Phase 0–1)', () => {
         await language.selectOption('en');
         await expect(language).toHaveValue('en');
 
-        await page.locator('#settings-close-btn').click();
+        await page.locator('#zep-ui-root .sheet[data-sheet="settings"].on .sheet-close').click();
         await expect(page.locator('#settings-modal.visible')).toHaveCount(0);
     });
 

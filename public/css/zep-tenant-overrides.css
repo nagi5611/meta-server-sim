@@ -2,6 +2,8 @@
 
 body.zep-ui-enabled {
     overflow: hidden;
+    --zep-ddock-clearance: 76px;
+    --zep-settings-viewport-gap: 48px;
 }
 
 body.zep-ui-enabled #canvas {
@@ -19,12 +21,24 @@ body.zep-ui-enabled #canvas {
     pointer-events: none;
 }
 
+#zep-ui-root .sheet:not(.on) {
+    pointer-events: none;
+}
+
+#zep-ui-root .scrim:not(.on) {
+    pointer-events: none;
+}
+
 #zep-ui-root .zep-chrome,
 #zep-ui-root .sheet.on,
 #zep-ui-root .scrim.on,
-#zep-ui-root .chat-desk,
-#zep-ui-root .toast {
+#zep-ui-root .chat-desk {
     pointer-events: auto;
+}
+
+#zep-ui-root .toast {
+    display: none !important;
+    pointer-events: none;
 }
 
 #zep-ui-root .app {
@@ -227,6 +241,7 @@ body.zep-ui-enabled .chat-sheet #chat-container.zep-chat-mounted {
 @media (min-width: 900px) {
     body.zep-ui-enabled #zep-chat-desk-mount.chat-desk {
         display: flex;
+        bottom: calc(16px + var(--zep-ddock-clearance, 76px));
     }
 }
 
@@ -273,16 +288,35 @@ body.zep-pro-mode #zep-ui-root .ddock {
     padding: 2px 8px;
 }
 
-/* モバイル移動 UI（ZEP .joystick / .jump、レガシー ID は維持） */
-body.zep-ui-enabled #zep-ui-root .zep-mobile-controls-layer {
+/* モバイル移動 UI（ZEP .joystick / .jump — .app 直下、レガシー ID は維持） */
+body.zep-ui-enabled #zep-ui-root #mobile-controls {
+    display: none !important;
+}
+
+body.zep-ui-enabled #zep-ui-root .zep-mobile-camera-layer {
     position: absolute;
     inset: 0;
-    z-index: 26;
+    z-index: 24;
     pointer-events: none;
 }
 
-body.zep-ui-enabled #zep-ui-root #mobile-controls .mobile-camera-drag-layer {
+body.zep-ui-enabled #zep-ui-root .zep-mobile-camera-layer .mobile-camera-drag-layer {
+    position: absolute;
+    inset: 0;
     pointer-events: auto;
+}
+
+body.zep-ui-enabled #zep-ui-root .app > .joystick {
+    z-index: 55;
+    pointer-events: auto;
+}
+
+body.zep-ui-enabled #zep-ui-root .app > .jump,
+body.zep-ui-enabled #zep-ui-root .app > #mobile-jump-btn.jump {
+    z-index: 55;
+    pointer-events: auto;
+    font-size: 0;
+    line-height: 0;
 }
 
 body.zep-ui-enabled #zep-ui-root #joystick-left-zone.joystick-zone {
@@ -294,23 +328,18 @@ body.zep-ui-enabled #zep-ui-root #joystick-left-zone.joystick-zone {
     border: none;
     background: transparent;
     border-radius: 50%;
+    touch-action: none;
 }
 
 body.zep-ui-enabled #zep-ui-root #joystick-left-zone .zep-joystick-knob {
     pointer-events: none;
 }
 
-body.zep-ui-enabled #zep-ui-root #mobile-jump-btn.jump {
-    pointer-events: auto;
-    font-size: 0;
-    line-height: 0;
-}
-
 body.zep-ui-enabled #zep-ui-root #mobile-interact-btn.zep-mobile-interact {
     position: absolute;
     right: 18px;
     bottom: 160px;
-    z-index: 26;
+    z-index: 55;
     pointer-events: auto;
     border-radius: 999px;
     padding: 10px 14px;
@@ -321,8 +350,20 @@ body.zep-ui-enabled #zep-ui-root #mobile-interact-btn.zep-mobile-interact {
     font-weight: 600;
 }
 
+@media (max-width: 899px) {
+    body.zep-ui-enabled #zep-ui-root .app > .joystick,
+    body.zep-ui-enabled #zep-ui-root .app > .jump,
+    body.zep-ui-enabled #zep-ui-root .app > #mobile-jump-btn.jump {
+        display: grid;
+    }
+}
+
 @media (min-width: 900px) {
-    body.zep-ui-enabled #zep-ui-root .zep-mobile-controls-layer {
+    body.zep-ui-enabled #zep-ui-root .zep-mobile-camera-layer,
+    body.zep-ui-enabled #zep-ui-root .app > .joystick,
+    body.zep-ui-enabled #zep-ui-root .app > .jump,
+    body.zep-ui-enabled #zep-ui-root .app > #mobile-jump-btn.jump,
+    body.zep-ui-enabled #zep-ui-root #mobile-interact-btn.zep-mobile-interact {
         display: none !important;
     }
 }
@@ -382,26 +423,118 @@ body.zep-pro-mode #zep-ui-root .zep-pro-settings-fab {
     filter: brightness(1.05);
 }
 
+#zep-settings-mount {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
 #zep-settings-mount #settings-modal {
     position: static;
-    display: block !important;
+    display: flex !important;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
     background: transparent;
     box-shadow: none;
     max-height: none;
+    overflow: hidden;
 }
 
 #zep-settings-mount #settings-modal #settings-modal-content {
     max-width: none;
     width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     box-shadow: none;
     border: none;
     padding: 0;
+    overflow: hidden;
 }
 
-#zep-settings-mount #settings-header h3 {
+#zep-settings-mount #settings-header {
     display: none;
+}
+
+#zep-settings-mount #settings-close-btn {
+    display: none !important;
+}
+
+#zep-settings-mount #settings-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    border-top: 1px solid var(--line, #e9eaf0);
+}
+
+#zep-settings-mount #settings-sidebar {
+    flex: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+#zep-settings-mount #settings-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: 12px;
+}
+
+@media (min-width: 900px) {
+    body.zep-ui-enabled #zep-ui-root .sheet.settings-sheet {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        max-height: min(
+            540px,
+            calc(100vh - var(--zep-settings-viewport-gap, 48px) - var(--zep-ddock-clearance, 76px))
+        );
+    }
+
+    body.zep-ui-enabled #zep-ui-root .sheet.settings-sheet .sheet-head {
+        flex: none;
+    }
 }
 
 #zep-participants-list .player-list-item {
     list-style: none;
+}
+
+body.zep-ui-enabled #zep-ui-root .ddock.zep-desktop-only {
+    transform: translateX(calc(-50% + 30px));
+}
+
+body.zep-ui-enabled #zep-ui-root .dtop .ava img,
+body.zep-ui-enabled #zep-ui-root .rail .me img,
+body.zep-ui-enabled #zep-ui-root .topbar .avatar-btn img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+body.zep-ui-enabled #zep-ui-root [data-zep-profile-ava] {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+    flex: none;
+    box-shadow: 0 0 0 1px rgba(39, 38, 46, 0.12);
+    background: #6d6d7a;
+}
+
+body.zep-ui-enabled #zep-ui-root [data-zep-profile-ava] img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
