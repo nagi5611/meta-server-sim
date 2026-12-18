@@ -169,6 +169,26 @@ test('wrong bearer returns 401 without leaking configuration', async () => {
     }
 });
 
+test('GET /service/lobby-avatar-catalog returns catalog with read token', async () => {
+    const restore = snapshotEnv({ LOBBY_SIM_SERVICE_TOKEN_READ: 'read-only-token' });
+    try {
+        const { base, close } = await startServiceApp();
+        try {
+            const res = await fetch(`${base}/service/lobby-avatar-catalog`, {
+                headers: { authorization: 'Bearer read-only-token' },
+            });
+            assert.equal(res.status, 200);
+            const body = await res.json();
+            assert.ok(body.catalog && Array.isArray(body.catalog.entries));
+            assert.ok(body.enabled && Array.isArray(body.enabled.enabledIds));
+        } finally {
+            await close();
+        }
+    } finally {
+        restore();
+    }
+});
+
 test('missing any service token config yields 503', async () => {
     const restore = snapshotEnv({});
     try {

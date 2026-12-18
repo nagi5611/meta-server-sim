@@ -325,6 +325,8 @@
         toast(tr("admin.announcementsLoadFail"));
         render();
       });
+    } else if (t.dataset.nav === "avatars") {
+      loadAvatarCatalog();
     } else {
       render();
     }
@@ -1039,6 +1041,99 @@
         </tr>`).join("")}</tbody></table></div>`;
   }
 
+  /* ================= 利用可能アバター ================= */
+  async function loadAvatarCatalog() {
+    state._avatarLoading = true;
+    render();
+    try {
+      const data = await window.LobbyAdminApi.getAvatarCatalog();
+      state.avatarCatalog = data.catalog;
+      state.avatarEnabled = data.enabled;
+    } catch {
+      toast("アバターカタログの読み込みに失敗しました");
+      state.avatarCatalog = null;
+      state.avatarEnabled = null;
+    } finally {
+      state._avatarLoading = false;
+      if (state.view === "avatars") render();
+    }
+  }
+
+  async function syncAvatarCatalogUpstream() {
+    state._avatarSyncing = true;
+    render();
+    try {
+      const data = await window.LobbyAdminApi.syncAvatarCatalog();
+      if (data.catalog) state.avatarCatalog = data.catalog;
+      toast(`上流同期完了（新規 ${data.added ?? 0} 件 / 計 ${data.total ?? "—"} 件）`);
+      await loadAvatarCatalog();
+    } catch {
+      toast("上流同期に失敗しました");
+    } finally {
+      state._avatarSyncing = false;
+      if (state.view === "avatars") render();
+    }
+  }
+
+  function viewAvatars() {
+    const enabledSet = new Set(state.avatarEnabled?.enabledIds || []);
+    const entries = state.avatarCatalog?.entries || [];
+    const syncedAt = state.avatarCatalog?.syncedAt;
+    const meta = syncedAt
+      ? `CC0 VRM カタログ最終同期: ${esc(fmtDateTime(syncedAt))} · 有効 ${enabledSet.size} / ${entries.length}`
+      : `CC0 VRM · 有効 ${enabledSet.size} / ${entries.length}`;
+    const syncBtn = `<button type="button" class="btn" id="avatarCatalogSyncBtn"${state._avatarSyncing ? " disabled" : ""}>上流から同期</button>`;
+    if (state._avatarLoading) {
+      return head("利用可能アバター", syncBtn, null, meta) + `<p class="dim">${esc(tr("common.syncing"))}</p>`;
+    }
+    if (!entries.length) {
+      return head("利用可能アバター", syncBtn, null, meta) +
+        `<p class="dim">カタログにエントリがありません。「上流から同期」で open-source-avatars から CC0 の VRM を取り込みます。</p>`;
+    }
+    const rows = entries.map((e) => {
+      const on = enabledSet.has(e.id);
+      const thumb = e.thumbnailUrl
+        ? `<img src="${esc(e.thumbnailUrl)}" alt="" width="48" height="48" style="object-fit:cover;border-radius:8px">`
+        : `<span class="av">${esc(String(e.name || "?")[0])}</span>`;
+      return `<tr>
+        <td>${thumb}</td>
+        <td><span class="nm" style="font-weight:600">${esc(e.name)}</span><br><code class="dim" style="font-size:11px">${esc(e.id)}</code></td>
+        <td class="num">${esc(e.license || "CC0")}</td>
+        <td class="r"><label class="tog"><input type="checkbox" class="avatar-en-toggle" data-id="${esc(e.id)}"${on ? " checked" : ""}><span>${on ? "有効" : "無効"}</span></label></td>
+      </tr>`;
+    }).join("");
+    return head("利用可能アバター", syncBtn, null, meta) +
+      `<p class="dim" style="margin-bottom:12px">ロビー参加画面の 3D アバター一覧に表示するモデルを選びます。有効にしたアバターだけがゲストに選べます。</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>名前</th><th>ライセンス</th><th class="r">公開</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  function bindAvatarCatalogPanel() {
+    const syncBtn = $("#avatarCatalogSyncBtn");
+    if (syncBtn && !syncBtn.dataset.bound) {
+      syncBtn.dataset.bound = "1";
+      syncBtn.addEventListener("click", () => syncAvatarCatalogUpstream());
+    }
+    $$(".avatar-en-toggle").forEach((inp) => {
+      if (inp.dataset.bound) return;
+      inp.dataset.bound = "1";
+      inp.addEventListener("change", async () => {
+        const id = inp.dataset.id;
+        const enabled = inp.checked;
+        const label = inp.closest("label")?.querySelector("span");
+        if (label) label.textContent = enabled ? "有効" : "無効";
+        try {
+          const data = await window.LobbyAdminApi.patchAvatarCatalogEntry(id, enabled);
+          if (data.enabledState) state.avatarEnabled = data.enabledState;
+          toast(enabled ? "アバターを有効にしました" : "アバターを無効にしました");
+        } catch {
+          inp.checked = !enabled;
+          if (label) label.textContent = inp.checked ? "有効" : "無効";
+          toast("更新に失敗しました");
+        }
+      });
+    });
+  }
+
   /* ================= 設定 ================= */
   function viewSettings() {
     const auditRows = (state.superLoginEvents || []).map((r) => {
@@ -1245,6 +1340,7 @@
       v === "annEditor" && state.annEditing ? viewAnnEditor() :
       v === "editor" && state.editing ? viewEditor() :
       v === "users" ? viewUsers() : v === "announcements" ? viewAnnouncements() :
+      v === "avatars" ? viewAvatars() :
       v === "logs" ? viewLogs() : v === "settings" ? viewSettings() : viewWorlds();
     if (v === "settings" && store.superAdmin && !state.superLoginEvents && !state._superAuditLoading) {
       state._superAuditLoading = true;
@@ -1261,6 +1357,7 @@
       loadAdminKeys();
     }
     bindAdminKeysPanel();
+    if (v === "avatars") bindAvatarCatalogPanel();
     if (v === "worlds") {
       drawChart(true);
       pullChartMetrics();

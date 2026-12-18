@@ -116,3 +116,39 @@ test('bootstrap admin session requires paired public lobby session', async () =>
     const sessionRes = await handleAdminApi(sessionReq, env, emptyKv);
     assert.equal(sessionRes?.status, 401);
 });
+
+test('GET /api/admin/avatar-catalog proxies sim service', async () => {
+    const prev = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+        const u = String(url);
+        if (u.includes('/service/lobby-avatar-catalog') && (!init?.method || init.method === 'GET')) {
+            return new Response(
+                JSON.stringify({
+                    catalog: { entries: [{ id: 'a1', name: 'Test', modelUrl: 'https://x/a.vrm', license: 'CC0' }] },
+                    enabled: { enabledIds: ['a1'], updatedAt: '2026-01-01T00:00:00.000Z' },
+                }),
+                { status: 200, headers: { 'content-type': 'application/json' } },
+            );
+        }
+        return new Response('unexpected', { status: 500 });
+    };
+    const simEnv = {
+        ...env,
+        LOBBY_SIM_ORIGIN: 'https://sim.test',
+        LOBBY_SIM_SERVICE_TOKEN: 'service-token',
+    };
+    const adminToken = await signJwt({ sub: 'admin', role: 'admin', admin: true }, SECRET, 3600);
+    try {
+        const req = new Request('http://lobby.test/api/admin/avatar-catalog', {
+            method: 'GET',
+            headers: { cookie: `lobby_admin_session=${adminToken}` },
+        });
+        const res = await handleAdminApi(req, simEnv, emptyKv);
+        assert.equal(res?.status, 200);
+        const data = await res.json();
+        assert.equal(data.catalog.entries[0].id, 'a1');
+        assert.deepEqual(data.enabled.enabledIds, ['a1']);
+    } finally {
+        globalThis.fetch = prev;
+    }
+});

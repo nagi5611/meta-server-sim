@@ -218,6 +218,33 @@ export async function handleAdminApi(request, env, kv) {
         return json({ ok: true, catalog: sim.data?.catalog, workerSync: sim.data?.workerSync });
     }
 
+    if (url.pathname === '/api/admin/avatar-catalog' && request.method === 'GET') {
+        const sim = await fetchSim(env, '/service/lobby-avatar-catalog');
+        if (!sim.ok) return json(sim.data || { error: 'avatar_catalog_failed' }, sim.status);
+        return json({
+            catalog: sim.data?.catalog ?? null,
+            enabled: sim.data?.enabled ?? null,
+        });
+    }
+
+    if (url.pathname === '/api/admin/avatar-catalog/sync' && request.method === 'POST') {
+        const sim = await fetchSim(env, '/service/lobby-avatar-catalog/sync', { method: 'POST', body: {} });
+        if (!sim.ok) return json(sim.data || { error: 'avatar_catalog_sync_failed' }, sim.status);
+        return json(sim.data ?? { ok: true });
+    }
+
+    const avatarCatalogEntryMatch = url.pathname.match(/^\/api\/admin\/avatar-catalog\/([^/]+)$/);
+    if (avatarCatalogEntryMatch && request.method === 'PATCH') {
+        const entryId = decodeURIComponent(avatarCatalogEntryMatch[1]);
+        const body = await request.json();
+        const sim = await fetchSim(env, `/service/lobby-avatar-catalog/${encodeURIComponent(entryId)}`, {
+            method: 'PATCH',
+            body,
+        });
+        if (!sim.ok) return json(sim.data || { error: 'avatar_catalog_patch_failed' }, sim.status);
+        return json(sim.data ?? { ok: true });
+    }
+
     if (url.pathname === '/api/admin/overview' && request.method === 'GET') {
         const live = (await kv.get(LIVE_KEY, 'json')) || { worlds: {}, series: {} };
         const worlds = Object.values(live.worlds || {});
