@@ -103,6 +103,15 @@ export default class TenantNetworkManager extends NetworkManager {
             }
         });
 
+        this.socket.on('disconnect', () => {
+            this.positionDataChannel?.teardown();
+            this.positionTransportMode = null;
+        });
+
+        this.socket.on('connect', () => {
+            void this._ensurePositionDataChannel();
+        });
+
         this.socket.on('room-presence-snapshot', (snap) => {
             const rows = Array.isArray(snap?.players) ? snap.players : [];
             const ids = new Set(rows.map((r) => r.presenceId).filter(Boolean));
@@ -122,7 +131,7 @@ export default class TenantNetworkManager extends NetworkManager {
 
     async _ensurePositionDataChannel() {
         if (!this.socket) return;
-        if (this.positionDataChannel?.isReady) return;
+        if (this.positionDataChannel?.isSendPathOpen?.()) return;
         if (!this.socket.connected) {
             this.socket.once('connect', () => {
                 void this._ensurePositionDataChannel();
@@ -210,6 +219,8 @@ export default class TenantNetworkManager extends NetworkManager {
         try {
             if (this.socket.connected && this._isUnresponsive()) {
                 console.warn('[Net] No server response for 3s — forcing disconnect before reconnect');
+                this.positionDataChannel?.teardown();
+                this.positionTransportMode = null;
                 this.socket.disconnect();
             }
 
@@ -290,7 +301,7 @@ export default class TenantNetworkManager extends NetworkManager {
             if (!updateData) return;
 
             const sentDc =
-                this.positionDataChannel?.isReady &&
+                this.positionDataChannel?.isSendPathOpen?.() &&
                 this.positionDataChannel.sendMotion({
                     position: updateData.position,
                     rotation: updateData.rotation,

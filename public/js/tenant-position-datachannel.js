@@ -223,15 +223,33 @@ export class TenantPositionDataChannel {
     }
 
     /**
+     * mediasoup DataProducer / 下位 RTCDataChannel が送信可能か
+     * @returns {boolean}
+     */
+    isSendPathOpen() {
+        if (this.forceSocketFallback || !this.isReady || !this.dataProducer) return false;
+        if (this.dataProducer.closed) return false;
+        const transportClosed =
+            this.sendTransport?.closed === true || this.sendTransport?.connectionState === 'failed';
+        return !transportClosed;
+    }
+
+    /**
      * @param {object} motionPayload
      */
     sendMotion(motionPayload) {
-        if (!this.isReady || !this.dataProducer || this.forceSocketFallback) return false;
+        if (!this.isSendPathOpen()) return false;
         const presenceId = this.getPresenceId();
         if (!presenceId) return false;
 
         const bytes = encodePositionMotion({ ...motionPayload, presenceId });
-        this.dataProducer.send(bytes);
+        try {
+            this.dataProducer.send(bytes);
+        } catch (e) {
+            console.warn('[POS-DC] send failed, socket fallback:', e);
+            this.teardown();
+            return false;
+        }
         this.stats.sent += 1;
         this.stats.lastSentAt = Date.now();
         return true;
