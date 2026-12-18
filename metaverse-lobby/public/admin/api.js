@@ -95,6 +95,10 @@
     session: () => request("/session"),
     getCatalog: () => request("/catalog"),
     putCatalog: (worlds) => request("/catalog", { method: "PUT", body: { worlds } }),
+    getAvatarCatalog: () => request("/avatar-catalog"),
+    syncAvatarCatalog: () => request("/avatar-catalog/sync", { method: "POST", body: {} }),
+    patchAvatarCatalogEntry: (entryId, enabled) =>
+      request(`/avatar-catalog/${encodeURIComponent(entryId)}`, { method: "PATCH", body: { enabled } }),
     overview: () => request("/overview"),
     metrics: (range, worldId) => {
       const q = new URLSearchParams({ range: range || "24h" });
