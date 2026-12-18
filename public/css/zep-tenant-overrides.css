@@ -33,6 +33,9 @@ body.zep-ui-enabled #canvas {
     border: none;
     border-radius: 0;
     box-shadow: none;
+    /* 3D canvas は z-index:0。.app の #fff 背景が全面を覆ってワールドが見えなくなるのを防ぐ */
+    background: transparent;
+    isolation: auto;
 }
 
 #zep-ui-root .stage {
