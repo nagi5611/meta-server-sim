@@ -25,6 +25,8 @@ describe('tenant Content-Security-Policy', () => {
         assert.match(csp, /wasm-unsafe-eval/);
         assert.doesNotMatch(csp, /'unsafe-eval'/);
         assert.match(csp, /'unsafe-inline'/);
+        assert.match(csp, /style-src[^;]*cdn\.jsdelivr\.net/);
+        assert.match(csp, /font-src[^;]*cdn\.jsdelivr\.net/);
     });
 
     it('development script-src includes unsafe-eval for Vite HMR', async () => {
