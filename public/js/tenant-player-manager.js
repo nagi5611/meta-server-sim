@@ -1,11 +1,11 @@
 // public/js/tenant-player-manager.js — テナント URL・Registry アバター互換 + VRM
 import PlayerManager from '../../../metaverse-simple/public/js/player-manager.js';
 import { getTenantIdFromPath } from './tenant-runtime-shim.js';
+import { normalizePlayerAnimState } from '../../lib/player-anim-state.js';
 import {
     attachSharedVrmaAnimations,
     loadVrmFromUrl,
-    updateVrmAnimationState,
-    updateVrmHumanoid,
+    tickVrmLocomotion,
 } from './tenant-vrm-avatar-loader.js';
 
 export default class TenantPlayerManager extends PlayerManager {
@@ -21,6 +21,41 @@ export default class TenantPlayerManager extends PlayerManager {
         this._lastAvatarFormat = null;
         /** @type {{ vrm: import('@pixiv/three-vrm').VRM, mixer: THREE.AnimationMixer } | null} */
         this._pendingRemoteVrm = null;
+        /** @type {string} VRM 用（setupAvatarAnimation が null のとき親が localMovementState を更新しない） */
+        this._localVrmAnimState = 'idle';
+    }
+
+    /**
+     * @param {{ x: number, y: number, z: number }} position
+     * @param {object} rotation
+     * @param {string} [movementState]
+     */
+    updateLocalPlayer(position, rotation, movementState) {
+        if (movementState !== undefined && this._localVrmMixer) {
+            this._localVrmAnimState = normalizePlayerAnimState(movementState);
+        }
+        return super.updateLocalPlayer(position, rotation, movementState);
+    }
+
+    /**
+     * @param {string} playerId
+     * @param {{ x: number, y: number, z: number }} [position]
+     * @param {object} [rotation]
+     * @param {string|null} [username]
+     * @param {string} [animState]
+     */
+    updateRemotePlayer(playerId, position, rotation, username, animState) {
+        super.updateRemotePlayer(playerId, position, rotation, username, animState);
+        const remote = this._remoteVrmByPlayerId.get(playerId);
+        if (!remote) return;
+        const remotePlayer = this.remotePlayers.get(playerId);
+        const fromNet =
+            animState !== undefined
+                ? animState
+                : remotePlayer?.userData?.networkAnimState;
+        if (fromNet !== undefined && fromNet !== null) {
+            remote.vrm.scene.userData.movementState = normalizePlayerAnimState(fromNet);
+        }
     }
 
     /**
@@ -159,8 +194,9 @@ export default class TenantPlayerManager extends PlayerManager {
         if (this._pendingRemoteVrm) {
             const { vrm, mixer } = this._pendingRemoteVrm;
             this._remoteVrmByPlayerId.set(playerId, { vrm, mixer });
-            vrm.scene.userData.movementState =
-                this.remotePlayers.get(playerId)?.userData?.networkAnimState || 'idle';
+            const initialAnim =
+                this.remotePlayers.get(playerId)?.userData?.networkAnimState || animState || 'idle';
+            vrm.scene.userData.movementState = normalizePlayerAnimState(initialAnim);
             this._pendingRemoteVrm = null;
         }
     }
@@ -178,22 +214,21 @@ export default class TenantPlayerManager extends PlayerManager {
      */
     updateAnimations(deltaTime) {
         super.updateAnimations(deltaTime);
-        const movementState =
-            typeof this.localMovementState === 'string'
-                ? this.localMovementState
-                : this.movementState || 'idle';
-        if (this._localVrm) updateVrmHumanoid(this._localVrm, deltaTime);
-        if (this._localVrmMixer) updateVrmAnimationState(this._localVrmMixer, movementState, deltaTime);
+        const movementState = this._localVrmMixer
+            ? this._localVrmAnimState
+                : typeof this.localMovementState === 'string'
+                  ? normalizePlayerAnimState(this.localMovementState)
+                  : normalizePlayerAnimState(this.movementState || 'idle');
+        if (this._localVrm || this._localVrmMixer) {
+            tickVrmLocomotion(this._localVrm, this._localVrmMixer, movementState, deltaTime);
+        }
         for (const [playerId, { vrm, mixer }] of this._remoteVrmByPlayerId.entries()) {
-            updateVrmHumanoid(vrm, deltaTime);
             const remotePlayer = this.remotePlayers.get(playerId);
             const remoteState =
                 remotePlayer?.userData?.networkAnimState ||
                 vrm?.scene?.userData?.movementState ||
                 'idle';
-            const mapped =
-                remoteState === 'dash' ? 'run' : remoteState === 'jump' ? 'jump' : remoteState;
-            updateVrmAnimationState(mixer, mapped, deltaTime);
+            tickVrmLocomotion(vrm, mixer, remoteState, deltaTime);
         }
     }
 
