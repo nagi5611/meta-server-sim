@@ -1,5 +1,6 @@
 // public/js/tenant-menu-audio-device-patch.js — 起動時のマイク許可要求と NotAllowedError ログ抑制
 import { t } from '../../../metaverse-simple/public/js/metaverse-i18n.js';
+import { syncZepAudioMuteFromMenu } from './tenant-zep-ui-audio-sync.js';
 
 /**
  * @param {unknown} error
@@ -172,6 +173,27 @@ export function patchMenuManagerAudioDevices(MenuManager) {
             if (!this.isMicMuted) {
                 void this.loadAudioDevices({ requestPermission: true });
             }
+            syncZepAudioMuteFromMenu(this);
+        };
+    }
+
+    const originalToggleSpeaker = proto.toggleSpeaker;
+    if (typeof originalToggleSpeaker === 'function') {
+        proto.toggleSpeaker = async function toggleSpeakerTenant() {
+            await originalToggleSpeaker.call(this);
+            syncZepAudioMuteFromMenu(this);
+        };
+    }
+
+    for (const hookName of ['updateMicButton', 'updateSpeakerButton', 'updateAudioButtons']) {
+        const original = proto[hookName];
+        if (typeof original !== 'function') {
+            continue;
+        }
+        proto[hookName] = function tenantZepHookAudioButtons(...args) {
+            const result = original.apply(this, args);
+            syncZepAudioMuteFromMenu(this);
+            return result;
         };
     }
 }

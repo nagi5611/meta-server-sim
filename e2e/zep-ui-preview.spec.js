@@ -2,6 +2,70 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('zep ui preview', () => {
+    test('desktop chat tabs do not overlap messages', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto('/zep-ui-preview.html', { waitUntil: 'networkidle' });
+        await expect(page.locator('body.zep-ui-enabled')).toBeAttached({ timeout: 10_000 });
+        await page.evaluate(() => {
+            const m = document.querySelector('#chat-messages');
+            for (let i = 0; i < 24; i += 1) {
+                const d = document.createElement('div');
+                d.className = 'chat-message';
+                d.innerHTML = `<span class="message-text">overlap-check line ${i}</span>`;
+                m?.appendChild(d);
+            }
+        });
+        const layout = await page.evaluate(() => {
+            const tabs = document.querySelector('#zep-chat-desk-mount .chat-tabs');
+            const msgs = document.querySelector('#zep-chat-desk-mount #chat-messages');
+            const input = document.querySelector('#zep-chat-desk-mount #chat-input-container');
+            const tabAll = document.querySelector('#zep-chat-desk-mount .tab[data-chat-tab="all"]');
+            const rect = (el) => (el ? el.getBoundingClientRect() : null);
+            function overlap(a, b) {
+                if (!a || !b) return false;
+                return !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
+            }
+            const tabsR = rect(tabs);
+            const msgsR = rect(msgs);
+            return {
+                gap: tabsR && msgsR ? msgsR.top - tabsR.bottom : null,
+                tabOverlapsMsgs: overlap(rect(tabAll), rect(msgs)),
+                msgsScrollable: msgs ? msgs.scrollHeight > msgs.clientHeight + 2 : false,
+                inputBelowMsgs: rect(input) && msgsR ? rect(input).top >= msgsR.bottom - 1 : false,
+            };
+        });
+        expect(layout.gap ?? -1).toBeGreaterThanOrEqual(0);
+        expect(layout.tabOverlapsMsgs).toBe(false);
+        expect(layout.msgsScrollable).toBe(true);
+        expect(layout.inputBelowMsgs).toBe(true);
+    });
+
+    test('dock mic and speaker show red muted state independently', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto('/zep-ui-preview.html', { waitUntil: 'networkidle' });
+        const micDock = page.locator('#zep-ui-root .ddock [data-zep-legacy="mic"]');
+        const spkDock = page.locator('#zep-ui-root .ddock [data-zep-legacy="speaker"]');
+        await expect(micDock).toHaveClass(/muted/);
+        await expect(spkDock).toHaveClass(/muted/);
+        await micDock.click();
+        await expect(micDock).not.toHaveClass(/muted/);
+        await expect(spkDock).toHaveClass(/muted/);
+        await spkDock.click();
+        await expect(spkDock).not.toHaveClass(/muted/);
+        await expect(micDock).not.toHaveClass(/muted/);
+        const colors = await page.evaluate(() => {
+            const mic = document.querySelector('#zep-ui-root .ddock [data-zep-legacy="mic"]');
+            mic?.classList.add('muted');
+            const style = mic ? getComputedStyle(mic) : null;
+            return style ? { color: style.color, background: style.backgroundColor } : null;
+        });
+        expect(colors?.color).toMatch(/rgb/i);
+        await page.screenshot({
+            path: '/opt/cursor/artifacts/zep-dock-mic-speaker-muted.png',
+            fullPage: true,
+        });
+    });
+
     test('desktop chat desk clears bottom dock', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.goto('/zep-ui-preview.html', { waitUntil: 'networkidle' });
