@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { createVRMAnimationClip, VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
+import { normalizePlayerAnimState } from '../../lib/player-anim-state.js';
+import { applyVrmFacingYawOffset } from '../../lib/tenant-avatar-facing.js';
 
 const SHARED_VRMA_BASE = '/shared/vrm-animations';
 const VRMA_STATE_FILES = {
@@ -53,6 +55,7 @@ export async function loadVrmFromUrl(url) {
     vrm.scene.traverse((obj) => {
         obj.frustumCulled = false;
     });
+    applyVrmFacingYawOffset(vrm.scene);
     return vrm;
 }
 
@@ -69,6 +72,11 @@ export async function attachSharedVrmaAnimations(vrm) {
         const clip = createVRMAnimationClip(vrma, vrm);
         actions[state] = mixer.clipAction(clip);
     }
+    for (const state of Object.keys(VRMA_STATE_FILES)) {
+        if (!actions[state]) {
+            console.warn('[VRM] shared VRMA action missing:', state);
+        }
+    }
     if (actions.idle) actions.idle.play();
     mixer.userData = { actions, currentState: 'idle' };
     return mixer;
@@ -81,15 +89,32 @@ export async function attachSharedVrmaAnimations(vrm) {
  */
 export function updateVrmAnimationState(mixer, movementState, delta) {
     if (!mixer?.userData?.actions) return;
-    const want = ['idle', 'walk', 'run', 'jump'].includes(movementState) ? movementState : 'idle';
+    const want = normalizePlayerAnimState(movementState);
     if (mixer.userData.currentState !== want) {
         const prev = mixer.userData.actions[mixer.userData.currentState];
         const next = mixer.userData.actions[want];
         if (prev) prev.fadeOut(0.2);
-        if (next) next.reset().fadeIn(0.2).play();
-        mixer.userData.currentState = want;
+        if (next) {
+            next.reset().fadeIn(0.2).play();
+            mixer.userData.currentState = want;
+        } else if (mixer.userData.actions.idle) {
+            mixer.userData.actions.idle.reset().fadeIn(0.2).play();
+            mixer.userData.currentState = 'idle';
+        }
     }
     mixer.update(delta);
+}
+
+/**
+ * VRMA ミキサーを更新した後に VRM ヒューマノイドを進める（順序重要）
+ * @param {import('@pixiv/three-vrm').VRM | null | undefined} vrm
+ * @param {THREE.AnimationMixer | null | undefined} mixer
+ * @param {string} movementState
+ * @param {number} delta
+ */
+export function tickVrmLocomotion(vrm, mixer, movementState, delta) {
+    if (mixer) updateVrmAnimationState(mixer, movementState, delta);
+    updateVrmHumanoid(vrm, delta);
 }
 
 /**
