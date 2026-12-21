@@ -10,6 +10,7 @@ import {
 } from './tenant-zep-ui-shell.js';
 import { initZepChatReactions } from './tenant-zep-ui-reactions.js';
 import { initZepProfileAvatarSync } from './tenant-zep-profile-avatar.js';
+import { initZepAudioMuteSync } from './tenant-zep-ui-audio-sync.js';
 import { renderZepIcon } from './zep-icons.js';
 
 const LEGACY_MAP = {
@@ -32,6 +33,7 @@ const LEGACY_MAP = {
 export function initTenantZepUiAdapter() {
     initZepUiShell();
     initZepProfileAvatarSync();
+    initZepAudioMuteSync();
     wrapLegacyControls();
     mountMobileZepControls();
     mountChatUi();
