@@ -1,6 +1,7 @@
 // addons/webxr-vr/client/movement-delegate.js — WebXR 用移動委譲（character-controller から分離）
 
 import * as THREE from 'three';
+import { XR_WORLD_UNIT_SCALE } from './xr-world-scale.js';
 
 /**
  * WebXR 没入中の歩行移動を character-controller に委譲する。
@@ -12,7 +13,7 @@ export class WebXrMovementDelegate {
         this.moveVector = { x: 0, y: 0 };
         this.moveForce = 0;
         this.rigYaw = 0;
-        this._speedScale = 0.72;
+        this._speedScale = 0.72 * XR_WORLD_UNIT_SCALE;
         this._up = new THREE.Vector3(0, 1, 0);
         this._headFwd = new THREE.Vector3();
         this._moveFwd = new THREE.Vector3();
@@ -117,7 +118,10 @@ export class WebXrMovementDelegate {
         if (characterController.isFlyMode) {
             const pos = physicsManager.getCharacterPosition().clone();
             pos.add(moveDirection);
-            const flySpeed = characterController.moveSpeed * characterController.adminSpeedMultiplier * 2;
+            const flySpeed = characterController.moveSpeed
+                * characterController.adminSpeedMultiplier
+                * 2
+                * XR_WORLD_UNIT_SCALE;
             if (characterController.flyUp) pos.y += flySpeed * deltaTime;
             if (characterController.flyDown) pos.y -= flySpeed * deltaTime;
             physicsManager.setCharacterPosition(pos.x, pos.y, pos.z);

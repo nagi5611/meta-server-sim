@@ -1,6 +1,7 @@
 // addons/webxr-vr/client/xr-player-rig.js — WebXR 用プレイヤーリグ
 
 import * as THREE from 'three';
+import { XR_WORLD_UNIT_SCALE } from './xr-world-scale.js';
 
 /**
  * カメラを一時的に子にし、足元＋ヨーで XR 参照空間とワールドを同期する。
@@ -41,6 +42,7 @@ export class XrPlayerRig {
         if (!characterController) return;
 
         this._baseYaw = characterController.playerYaw;
+        this.rig.scale.setScalar(XR_WORLD_UNIT_SCALE);
         this.scene.add(this.rig);
         this.rig.add(this.camera);
         this._attached = true;
@@ -55,6 +57,7 @@ export class XrPlayerRig {
         if (this.rig.parent === this.scene) {
             this.scene.remove(this.rig);
         }
+        this.rig.scale.setScalar(1);
         this._attached = false;
     }
 
