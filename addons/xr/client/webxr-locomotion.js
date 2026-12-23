@@ -2,14 +2,17 @@
 
 import * as THREE from 'three';
 import { WebXrMovementDelegate } from './movement-delegate.js';
+import { XR_WORLD_UNIT_SCALE } from './xr-world-scale.js';
 
 const LS_LOCOMOTION = 'metaverse-vr-locomotion';
 const SNAP_RAD = (Math.PI / 180) * 30;
 const SNAP_COOLDOWN_SEC = 0.38;
 const TELEPORT_COOLDOWN_SEC = 0.45;
 const SNAP_THRESHOLD = 0.72;
-const TELEPORT_MAX_DIST = 28;
-const DOWN_CAST = 4;
+const TELEPORT_MAX_DIST = 28 * XR_WORLD_UNIT_SCALE;
+const DOWN_CAST = 4 * XR_WORLD_UNIT_SCALE;
+const TELEPORT_DOWN_OFFSET = 0.35 * XR_WORLD_UNIT_SCALE;
+const TELEPORT_FEET_LIFT = 0.02 * XR_WORLD_UNIT_SCALE;
 const STICK_DEADZONE = 0.14;
 const SINGLE_CTRL_SNAP_AX1_MAX = 0.38;
 
@@ -451,13 +454,13 @@ export default class WebXRLocomotion {
         if (!hit) return;
 
         let land = hit.point.clone();
-        const downFrom = land.clone().add(new THREE.Vector3(0, 0.35, 0));
+        const downFrom = land.clone().add(new THREE.Vector3(0, TELEPORT_DOWN_OFFSET, 0));
         const downHit = this.physicsManager.raycastStaticWorld(downFrom, this._tmpDown, DOWN_CAST);
         if (downHit) {
             land.copy(downHit.point);
         }
 
-        const feetY = land.y + 0.02;
+        const feetY = land.y + TELEPORT_FEET_LIFT;
         this.characterController.notifyGameplayInputIntent();
         this.characterController.setPosition(land.x, feetY, land.z);
         this.characterController.resetVelocity();
