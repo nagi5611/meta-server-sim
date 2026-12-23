@@ -46,9 +46,42 @@ function isThreeBareModuleId(id) {
     return id === 'three' || id.startsWith('three/');
 }
 
+/**
+ * @param {string} srcDir
+ * @param {string} destDir
+ */
+function copyDirRecursive(srcDir, destDir) {
+    if (!fs.existsSync(srcDir)) return;
+    fs.mkdirSync(destDir, { recursive: true });
+    for (const name of fs.readdirSync(srcDir)) {
+        const srcPath = path.join(srcDir, name);
+        const destPath = path.join(destDir, name);
+        const stat = fs.statSync(srcPath);
+        if (stat.isDirectory()) {
+            copyDirRecursive(srcPath, destPath);
+            continue;
+        }
+        if (!stat.isFile()) continue;
+        fs.copyFileSync(srcPath, destPath);
+    }
+}
+
+/** dist ビルド後に pre_xr をコピー（本番 GET /pre_xr 用） */
+function copyPreXrAssets() {
+    return {
+        name: 'copy-pre-xr-assets',
+        closeBundle() {
+            const publicDir = path.join(projectRoot, 'public');
+            const distDir = path.join(projectRoot, 'dist');
+            copyDirRecursive(path.join(publicDir, 'pre_xr'), path.join(distDir, 'pre_xr'));
+        },
+    };
+}
+
 export default defineConfig({
     root: 'public',
     envDir: projectRoot,
+    plugins: [copyPreXrAssets()],
     resolve: {
         dedupe: ['three'],
         alias: [

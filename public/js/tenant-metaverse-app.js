@@ -39,7 +39,11 @@ import {
     ensureControlSchemeChosen,
     isMobile,
 } from '../../../metaverse-simple/public/js/mobile-utils.js';
-import { runFrameUpdates, runClientInits } from '../../../metaverse-simple/lib/client-addon-registry.js';
+import {
+    runFrameUpdates,
+    runClientInits,
+    getImmersiveState,
+} from '../../../metaverse-simple/lib/client-addon-registry.js';
 import { DEFAULT_HDR_PATH } from '../../../metaverse-simple/public/js/ibl-setup.js';
 import { TenantFdsSmokeManager } from './tenant-fds-smoke-manager.js';
 import { ensureFdsSmokeBulkConfig } from './fds/fds-smoke-fetch-client.js';
@@ -193,6 +197,14 @@ class TenantMetaverseApp {
                 this.clock = performance.now();
             }
         });
+    }
+
+    /**
+     * WebXR 没入呈示中か（addon が未登録なら false）
+     * @returns {boolean}
+     */
+    isImmersivePresenting() {
+        return getImmersiveState();
     }
 
     formatFdsSmokeButtonPrompt(zone) {
@@ -1236,7 +1248,12 @@ class TenantMetaverseApp {
         }
     }
 
-    frameUpdate(timeMs) {
+    /**
+     * メインフレーム。WebXR 時は第2引数に XRFrame が渡る場合がある。
+     * @param {number} timeMs
+     * @param {XRFrame} [_xrFrame]
+     */
+    frameUpdate(timeMs, _xrFrame) {
         const currentTime = timeMs;
         let deltaTime = (currentTime - this.clock) / 1000;
         this.clock = currentTime;
@@ -1244,13 +1261,15 @@ class TenantMetaverseApp {
         const MAX_DELTA_TIME = 0.1;
         if (deltaTime > MAX_DELTA_TIME) deltaTime = MAX_DELTA_TIME;
 
-        runFrameUpdates(this, deltaTime, timeMs);
+        runFrameUpdates(this, deltaTime, timeMs, _xrFrame);
 
         this.fdsSmokeManager?.update(deltaTime);
         this.fdsSmokePanelManager?.update();
         this.fdsSmokeExposureMonitor?.update(deltaTime);
 
-        const simGameplayActive = this.isPageVisible || isTenantE2EHarnessEnabled();
+        const immersiveActive = this.isImmersivePresenting();
+        const simGameplayActive =
+            this.isPageVisible || immersiveActive || isTenantE2EHarnessEnabled();
         if (simGameplayActive) {
             if (
                 this.aircraftManager?.isPiloting &&
