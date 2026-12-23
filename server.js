@@ -201,6 +201,23 @@ if (fs.existsSync(matsuyamaFlightsClientDir)) {
     app.use('/addons/matsuyama-flights/client', express.static(matsuyamaFlightsClientDir, { index: false }));
 }
 
+const xrClientDir = path.join(__dirname, 'addons', 'xr', 'client');
+if (fs.existsSync(xrClientDir)) {
+    app.use('/addons/xr/client', express.static(xrClientDir, { index: false }));
+}
+
+const preXrIndexDist = path.join(__dirname, 'dist', 'pre_xr', 'index.html');
+const preXrIndexPublic = path.join(__dirname, 'public', 'pre_xr', 'index.html');
+const sendPreXrIndex = (req, res) => {
+    const file = fs.existsSync(preXrIndexDist) ? preXrIndexDist : preXrIndexPublic;
+    if (!fs.existsSync(file)) {
+        return res.status(404).send('pre_xr not installed');
+    }
+    return res.sendFile(file);
+};
+app.get('/pre_xr', sendPreXrIndex);
+app.get('/pre_xr/', sendPreXrIndex);
+
 
 
 initPlatformRuntime(httpServer, { corsOrigins: socketCorsOrigins });

@@ -23,7 +23,8 @@ Meta Quest 等の VR 没入中、左手 **Y ボタン**で画面下部に 3D メ
 | メニュー内タップ | コントローラー トリガー（select） |
 | チャット入力 | チャットパネル「タップして入力」→ Quest システムキーボード |
 
-要件詳細: [docs/xr/vr-quick-menu-requirements.md](../../docs/xr/vr-quick-menu-requirements.md)
+要件詳細: [docs/xr/vr-quick-menu-requirements.md](../../docs/xr/vr-quick-menu-requirements.md)  
+移植マトリクス: [docs/xr/porting-matrix.md](../../docs/xr/porting-matrix.md)
 
 ## 有効化
 
@@ -49,7 +50,7 @@ Meta Quest 等の VR 没入中、左手 **Y ボタン**で画面下部に 3D メ
 
 ## 実機テスト
 
-HTTPS 必須。詳細は [docs/WEBXR_QUEST.md](../../docs/WEBXR_QUEST.md)。
+HTTPS 必須。詳細は [docs/WEBXR_QUEST.md](../../docs/WEBXR_QUEST.md)。Quest 受け入れは [docs/xr/quest-acceptance-checklist.md](../../docs/xr/quest-acceptance-checklist.md)。
 
 ## 障害時
 

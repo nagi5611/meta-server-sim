@@ -135,6 +135,8 @@
             <button type="button" id="tenant-login-enter-btn" class="tenant-login-enter-btn">ワールドへ</button>
         </div>
     </div>
+    <!-- WebXR dom-overlay: canvas は含めない（meta-server index.html と同型） -->
+    <div id="immersive-overlay-root" class="immersive-overlay-root">
     <div id="info">
         <h1 id="tenant-title">Tenant</h1>
         <p class="subtitle"><a href="/">← プラットフォーム hub</a></p>
@@ -775,6 +777,9 @@
     </div>
 
     <div id="zep-ui-root" aria-label="メタバース操作UI"></div>
+
+    <div id="immersive-stick-feedback" class="immersive-stick-feedback" hidden aria-live="polite"></div>
+    </div>
 
     <canvas id="canvas"></canvas>
 
