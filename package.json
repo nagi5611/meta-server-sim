@@ -80,7 +80,7 @@
         "axios": "^1.22.0"
     },
     "devDependencies": {
-        "@playwright/test": "^1.65.2",
+        "@playwright/test": "^1.66.1",
         "concurrently": "^10.0.7",
         "nodemon": "^3.1.11",
         "pixelmatch": "^8.0.0",
