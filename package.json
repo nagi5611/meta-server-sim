@@ -71,7 +71,7 @@
         "three": "^0.160.0",
         "three-mesh-bvh": "^0.10.0",
         "three-mesh-ui": "^6.5.4",
-        "three-vdb-loader": "^0.4.2"
+        "three-vdb-loader": "^0.7.0"
     },
     "overrides": {
         "css-what": "8.1.0",
