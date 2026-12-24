@@ -6,7 +6,6 @@ import { pollLeftYButtonEdge, inspectYButton } from './vr-quick-menu-input.js';
 import { VrUiRaycast } from './vr-ui-raycast.js';
 import { VrMenuActions } from './vr-menu-actions.js';
 import { VrQuickMenuDebugHud } from './vr-quick-menu-debug.js';
-import { VrDomMenuBar } from './vr-dom-menu-bar.js';
 import { VrChatPanel } from './vr-chat-panel.js';
 import { VrStampPanel } from './vr-stamp-panel.js';
 import { VrSettingsPanel } from './vr-settings-panel.js';
@@ -68,12 +67,6 @@ export class VrQuickMenu {
         this._menuItems = /** @type {Map<string, import('three-mesh-ui').Block>} */ (new Map());
 
         this.debugHud = new VrQuickMenuDebugHud(domOverlayRoot);
-        this.domMenuBar = new VrDomMenuBar({
-            overlayRoot: domOverlayRoot,
-            onAction: (actionId) => {
-                void this._handleSelect(actionId, '');
-            },
-        });
 
         this.root = new THREE.Group();
         this.root.name = 'vr-quick-menu-root';
@@ -86,7 +79,6 @@ export class VrQuickMenu {
         this.cameraAnchor.rotation.x = -THREE.MathUtils.degToRad(MENU_PITCH_DEG);
 
         this.menuBar = this._buildMenuBar();
-        this.menuBar.visible = false;
         this.subPanelHost = new THREE.Group();
         this.subPanelHost.position.set(0, 0.28, 0);
 
@@ -204,11 +196,10 @@ export class VrQuickMenu {
             this._hideAll();
         } else {
             this._mainVisible = true;
-            this.domMenuBar.setVisible(true);
-            this.root.visible = false;
+            this.root.visible = true;
             this._syncAdminVisibility();
             this._syncToggleStates();
-            this._syncRaycastTarget();
+            this.raycast.setTarget(this.root, true);
             ThreeMeshUI.update();
         }
     }
@@ -217,7 +208,6 @@ export class VrQuickMenu {
         this._mainVisible = false;
         this._activePanel = null;
         this.root.visible = false;
-        this.domMenuBar.setVisible(false);
         this._closeSubPanels();
         this.raycast.setTarget(null, false);
     }
@@ -232,25 +222,6 @@ export class VrQuickMenu {
         this._confirmPanel = null;
         this._helpPanel = null;
         this._adminPanel = null;
-        this._syncRaycastTarget();
-    }
-
-    /** サブパネル表示時のみ 3D レイキャストを有効化 */
-    _syncRaycastTarget() {
-        const hasSubPanel = this._activePanel != null
-            || this.chatPanel.root.visible
-            || this.stampPanel.root.visible
-            || this.settingsPanel.root.visible
-            || !!this._confirmPanel
-            || !!this._helpPanel
-            || !!this._adminPanel;
-        if (this._mainVisible && hasSubPanel) {
-            this.root.visible = true;
-            this.raycast.setTarget(this.root, true);
-        } else {
-            this.root.visible = false;
-            this.raycast.setTarget(null, false);
-        }
     }
 
     /**
@@ -266,13 +237,11 @@ export class VrQuickMenu {
         const show = this.actions.isAdminVisible();
         const btn = this._menuItems.get('admin');
         if (btn) btn.visible = show;
-        this.domMenuBar.syncAdminVisibility(show);
     }
 
     _syncToggleStates() {
         const micMuted = this.actions.getMicMuted();
         const spkMuted = this.actions.getSpeakerMuted();
-        this.domMenuBar.syncToggleStates(micMuted, spkMuted);
         const micBtn = this._menuItems.get('mic');
         const spkBtn = this._menuItems.get('speaker');
         if (micBtn?.set) {
@@ -315,7 +284,6 @@ export class VrQuickMenu {
         } else if (panelId === 'logout') {
             this._showConfirmPanel('logout');
         }
-        this._syncRaycastTarget();
     }
 
     _showHelpPanel() {
@@ -414,7 +382,6 @@ export class VrQuickMenu {
         if (action === 'close') {
             this._closeSubPanels();
             this._activePanel = null;
-            this._syncRaycastTarget();
             return;
         }
 
@@ -526,7 +493,7 @@ export class VrQuickMenu {
      * カメラのピッチ/ロールを打ち消し、メニューを水平に保つ
      */
     _syncMenuOrientation() {
-        if (!this._attached || !this._mainVisible || !this.root.visible) return;
+        if (!this._attached || !this._mainVisible) return;
         this._headEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
         this.cameraAnchor.rotation.set(-this._headEuler.x, 0, -this._headEuler.z);
     }
@@ -570,7 +537,6 @@ export class VrQuickMenu {
     dispose() {
         window.removeEventListener('metaverse-locale-changed', this._onLocaleChanged);
         this.debugHud?.dispose();
-        this.domMenuBar?.dispose();
         this.detach();
         this.chatPanel.dispose();
         this.stampPanel.dispose();
