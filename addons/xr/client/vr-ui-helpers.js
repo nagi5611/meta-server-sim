@@ -48,31 +48,49 @@ export function getFontOpts() {
     return { fontFamily: FONT_JSON, fontTexture: FONT_TEXTURE };
 }
 
+/** three-mesh-ui interactive_button.js と同じ立体押し込み（offset） */
+const BUTTON_IDLE_OFFSET = 0.022;
+const BUTTON_HOVER_OFFSET = 0.03;
+const BUTTON_SELECTED_OFFSET = 0.014;
+
 /**
- * three-mesh-ui ボタン Block を生成する
+ * three-mesh-ui ボタン Block（setupState: idle / hovered / selected）
  * @param {object} opts
  * @param {number} opts.width
  * @param {number} opts.height
  * @param {string} opts.label
  * @param {string} opts.actionId
  * @param {string} [opts.actionPayload]
+ * @param {number} [opts.idleBg]
  * @returns {import('three-mesh-ui').Block}
  */
-export function createMenuButton({ width, height, label, actionId, actionPayload = '' }) {
+export function createMenuButton({
+    width,
+    height,
+    label,
+    actionId,
+    actionPayload = '',
+    idleBg = VR_UI_COLORS.bg,
+}) {
     const block = new ThreeMeshUI.Block({
         width,
         height,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: new THREE.Color(VR_UI_COLORS.bg),
-        backgroundOpacity: 0.88,
-        borderRadius: 0.035,
         margin: 0.012,
+        borderRadius: 0.04,
+        borderWidth: 0.0045,
+        borderColor: new THREE.Color(0x4a5f7a),
+        borderOpacity: 1,
+        backgroundColor: new THREE.Color(idleBg),
+        backgroundOpacity: 0.92,
+        fontSize: 0.032,
+        fontColor: new THREE.Color(VR_UI_COLORS.text),
+        offset: BUTTON_IDLE_OFFSET,
         ...getFontOpts(),
     });
     block.userData.vrMenuAction = actionId;
     if (actionPayload) block.userData.vrActionPayload = actionPayload;
-    block.userData.vrBaseColor = VR_UI_COLORS.bg;
 
     const text = new ThreeMeshUI.Text({
         content: label,
@@ -81,7 +99,52 @@ export function createMenuButton({ width, height, label, actionId, actionPayload
     });
     block.add(text);
     block.userData.vrLabelText = text;
+
+    block.setupState({
+        state: 'idle',
+        attributes: {
+            offset: BUTTON_IDLE_OFFSET,
+            backgroundColor: new THREE.Color(idleBg),
+            backgroundOpacity: 0.92,
+            fontColor: new THREE.Color(VR_UI_COLORS.text),
+        },
+    });
+    block.setupState({
+        state: 'hovered',
+        attributes: {
+            offset: BUTTON_HOVER_OFFSET,
+            backgroundColor: new THREE.Color(VR_UI_COLORS.bgHover),
+            backgroundOpacity: 1,
+            fontColor: new THREE.Color(0xffffff),
+            borderColor: new THREE.Color(0x6fa8ff),
+        },
+    });
+    block.setupState({
+        state: 'selected',
+        attributes: {
+            offset: BUTTON_SELECTED_OFFSET,
+            backgroundColor: new THREE.Color(VR_UI_COLORS.bgActive),
+            backgroundOpacity: 1,
+            fontColor: new THREE.Color(0xffffff),
+            borderColor: new THREE.Color(0x81d4fa),
+        },
+    });
+    block.setState('idle');
+
     return block;
+}
+
+/**
+ * トグル系ボタンの idle 見た目を更新（マイク / スピーカー）
+ * @param {import('three-mesh-ui').Block} btn
+ * @param {boolean} active
+ */
+export function applyToggleButtonIdleAppearance(btn, active) {
+    if (!btn?.states?.idle) return;
+    const bg = active ? VR_UI_COLORS.bgActive : VR_UI_COLORS.bgMuted;
+    btn.states.idle.attributes.backgroundColor = new THREE.Color(bg);
+    const st = btn.currentState || 'idle';
+    if (st === 'idle') btn.setState('idle');
 }
 
 /**

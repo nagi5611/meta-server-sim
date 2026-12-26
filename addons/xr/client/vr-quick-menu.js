@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import ThreeMeshUI from 'three-mesh-ui';
 import { pollLeftYButtonEdge, inspectYButton } from './vr-quick-menu-input.js';
-import { VrUiRaycast } from './vr-ui-raycast.js';
+import { createVrMeshUiControl } from './vr-mesh-ui-vr-control.js';
+import { VrMeshUiInteraction } from './vr-mesh-ui-interaction.js';
 import { VrMenuActions } from './vr-menu-actions.js';
 import { VrQuickMenuDebugHud } from './vr-quick-menu-debug.js';
 import { VrChatPanel } from './vr-chat-panel.js';
@@ -11,6 +12,7 @@ import { VrStampPanel } from './vr-stamp-panel.js';
 import { VrSettingsPanel } from './vr-settings-panel.js';
 import {
     createMenuButton,
+    applyToggleButtonIdleAppearance,
     createPanelContainer,
     createPanelTitle,
     createBodyText,
@@ -46,11 +48,11 @@ export class VrQuickMenu {
         this.domOverlayRoot = domOverlayRoot;
 
         this.actions = new VrMenuActions(app);
-        this.raycast = new VrUiRaycast(renderer, scene);
-        this.raycast.wireControllers();
-        this.raycast.onSelect = (action, payload) => {
+        this.vrControl = createVrMeshUiControl(renderer);
+        this.interaction = new VrMeshUiInteraction(renderer, scene, this.vrControl, (action, payload) => {
             void this._handleSelect(action, payload);
-        };
+        });
+        this.interaction.wireSelectHandlers();
 
         this.chatPanel = new VrChatPanel(this.actions, domOverlayRoot);
         this.stampPanel = new VrStampPanel(this.actions);
@@ -150,6 +152,7 @@ export class VrQuickMenu {
 
     attach() {
         if (this._attached) return;
+        this.vrControl.attachToScene(this.scene);
         this.camera.add(this.root);
         this.root.visible = false;
         this._attached = true;
@@ -165,6 +168,7 @@ export class VrQuickMenu {
     detach() {
         if (!this._attached) return;
         this._hideAll();
+        this.vrControl.detachFromScene();
         this.camera.remove(this.root);
         this._attached = false;
         this.app.menuManager?.setVrImmersiveActive?.(false);
@@ -199,7 +203,7 @@ export class VrQuickMenu {
             this.root.visible = true;
             this._syncAdminVisibility();
             this._syncToggleStates();
-            this.raycast.setTarget(this.root, true);
+            this.interaction.setMenuActive(true, this.root);
             ThreeMeshUI.update();
         }
     }
@@ -209,7 +213,7 @@ export class VrQuickMenu {
         this._activePanel = null;
         this.root.visible = false;
         this._closeSubPanels();
-        this.raycast.setTarget(null, false);
+        this.interaction.setMenuActive(false);
     }
 
     _closeSubPanels() {
@@ -244,16 +248,8 @@ export class VrQuickMenu {
         const spkMuted = this.actions.getSpeakerMuted();
         const micBtn = this._menuItems.get('mic');
         const spkBtn = this._menuItems.get('speaker');
-        if (micBtn?.set) {
-            micBtn.set({
-                backgroundColor: new THREE.Color(micMuted ? VR_UI_COLORS.bgMuted : VR_UI_COLORS.bgActive),
-            });
-        }
-        if (spkBtn?.set) {
-            spkBtn.set({
-                backgroundColor: new THREE.Color(spkMuted ? VR_UI_COLORS.bgMuted : VR_UI_COLORS.bgActive),
-            });
-        }
+        applyToggleButtonIdleAppearance(micBtn, !micMuted);
+        applyToggleButtonIdleAppearance(spkBtn, !spkMuted);
     }
 
     /**
@@ -512,7 +508,7 @@ export class VrQuickMenu {
 
     /** レイポインター・ホバー（ThreeMeshUI.update の後に呼ぶ） */
     updateRaycast() {
-        this.raycast.update();
+        this.interaction.update();
     }
 
     /**
@@ -541,7 +537,8 @@ export class VrQuickMenu {
         this.chatPanel.dispose();
         this.stampPanel.dispose();
         this.settingsPanel.dispose();
-        this.raycast.dispose();
+        this.interaction.dispose();
+        this.vrControl.detachFromScene();
     }
 }
 
