@@ -47,7 +47,7 @@
         "@google-cloud/speech": "^8.2.1",
         "@google-cloud/translate": "^10.0.1",
         "@google/generative-ai": "^0.24.1",
-        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@modelcontextprotocol/sdk": "^1.32.3",
         "@pixiv/three-vrm": "^3.4.2",
         "@pixiv/three-vrm-animation": "^3.4.2",
         "@web-ar-studio/webar-engine-sdk": "^1.0.24",
