@@ -57,7 +57,7 @@
         "bootstrap-icons": "^1.13.2",
         "cheerio": "^1.2.0",
         "cross-env": "^10.1.0",
-        "dotenv": "^17.2.3",
+        "dotenv": "^18.0.10",
         "draco3dgltf": "^1.5.9",
         "express": "^4.18.2",
         "express-rate-limit": "^8.7.5",
